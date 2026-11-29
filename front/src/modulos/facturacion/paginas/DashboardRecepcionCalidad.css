@@ -1,0 +1,242 @@
+.dashboard-recepcion {
+  display: grid;
+  gap: 1.25rem;
+  min-width: 0;
+}
+
+.dashboard-recepcion h3 {
+  margin: 0;
+}
+
+/* Filtros */
+
+.dashboard-recepcion__filtros {
+  display: grid;
+  gap: 0.85rem;
+}
+
+.dashboard-recepcion__rangos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.dashboard-recepcion__fechas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.85rem;
+}
+
+.dashboard-recepcion__fechas .campo {
+  flex: 1 1 10rem;
+  margin: 0;
+}
+
+/* Tarjetas KPI */
+
+.dashboard-recepcion__kpis,
+.dashboard-recepcion__graficos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.dashboard-recepcion__kpi {
+  --color-semaforo: var(--text-secondary);
+  display: grid;
+  gap: 0.5rem;
+  border-top: 4px solid var(--color-semaforo);
+}
+
+.dashboard-recepcion__kpi--verde { --color-semaforo: var(--success); }
+.dashboard-recepcion__kpi--amarillo { --color-semaforo: var(--warning); }
+.dashboard-recepcion__kpi--rojo { --color-semaforo: var(--danger); }
+
+.dashboard-recepcion__kpi header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.dashboard-recepcion__icono {
+  color: var(--accent);
+}
+
+.dashboard-recepcion__valor {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 2.4rem;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.dashboard-recepcion__meta {
+  color: var(--text-primary);
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+.dashboard-recepcion__punto {
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  background: var(--color-semaforo);
+}
+
+.dashboard-recepcion__kpi progress {
+  width: 100%;
+  accent-color: var(--color-semaforo);
+}
+
+.dashboard-recepcion__kpi p {
+  margin: 0;
+}
+
+.dashboard-recepcion__tablas {
+  display: grid;
+  gap: 1rem;
+}
+
+/* Paneles y gráficos */
+
+.dashboard-recepcion__panel {
+  display: grid;
+  align-content: start;
+  gap: 0.85rem;
+  min-width: 0;
+}
+
+.dashboard-recepcion__dona-contenedor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 1.5rem;
+}
+
+.dashboard-recepcion__dona {
+  display: grid;
+  place-items: center;
+  width: 10rem;
+  aspect-ratio: 1;
+  border-radius: 50%;
+}
+
+.dashboard-recepcion__dona > span {
+  display: grid;
+  place-items: center;
+  width: 70%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--bg-card);
+}
+
+.dashboard-recepcion__dona strong {
+  font-size: 1.5rem;
+}
+
+.dashboard-recepcion__dona small {
+  color: var(--text-secondary);
+}
+
+.dashboard-recepcion__leyenda {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dashboard-recepcion__leyenda li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.dashboard-recepcion__muestra {
+  width: 0.8rem;
+  height: 0.8rem;
+  border-radius: 50%;
+  background: var(--border-color);
+}
+
+.dashboard-recepcion__muestra--conforme {
+  background: var(--accent);
+}
+
+.dashboard-recepcion__barras {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dashboard-recepcion__barras li {
+  display: grid;
+  grid-template-columns: minmax(7rem, 11rem) 1fr 2rem;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: 0.9rem;
+}
+
+.dashboard-recepcion__barra,
+.dashboard-recepcion__barra-mini {
+  display: block;
+  height: 0.75rem;
+  border-radius: var(--radius-sm);
+  background: var(--bg-secondary);
+  overflow: hidden;
+}
+
+.dashboard-recepcion__barra > span,
+.dashboard-recepcion__barra-mini > span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+
+.dashboard-recepcion__barra-mini {
+  width: 4rem;
+  height: 0.5rem;
+  margin-bottom: 0.25rem;
+}
+
+/* Tabla de detalle */
+
+.dashboard-recepcion__sub {
+  display: block;
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+}
+
+.dashboard-recepcion__tipos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.dashboard-recepcion__sin-permiso {
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+  text-align: center;
+}
+
+@media (max-width: 760px) {
+  .dashboard-recepcion__kpis,
+  .dashboard-recepcion__graficos {
+    grid-template-columns: 1fr;
+  }
+
+  .dashboard-recepcion__barras li {
+    grid-template-columns: 1fr 2rem;
+  }
+
+  .dashboard-recepcion__barras li > span:first-child {
+    grid-column: 1 / -1;
+  }
+}

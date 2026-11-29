@@ -2,6 +2,7 @@ import { Receipt } from 'lucide-react';
 import type { ModuloConfig } from '../../app/tiposModulo';
 import ValidacionFacturas from './paginas/ValidacionFacturas';
 import DashboardAbastecimiento from './paginas/DashboardAbastecimiento';
+import DashboardRecepcionCalidad from './paginas/DashboardRecepcionCalidad';
 import { PaginaRegistrar } from './vistas';
 
 export const moduloFacturacion: ModuloConfig = {
@@ -29,6 +30,12 @@ export const moduloFacturacion: ModuloConfig = {
       etiqueta: 'Dashboard de compras',
       descripcion: 'Consulta las entregas completas, la competencia de cotizaciones y los compromisos vencidos.',
       elemento: <DashboardAbastecimiento />,
+    },
+    {
+      ruta: 'recepcion-calidad',
+      etiqueta: 'Dashboard de recepción',
+      descripcion: 'Sigue la conformidad de las recepciones y los productos aceptados (KPI-04 y KPI-05).',
+      elemento: <DashboardRecepcionCalidad />,
     },
   ],
 };
