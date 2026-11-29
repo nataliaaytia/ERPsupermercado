@@ -11,12 +11,23 @@
 .factura-registro__campos {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
   gap: 0.9rem;
 }
 
 .factura-registro__campos .campo {
   min-width: 0;
   margin: 0;
+  align-self: start;
+  align-content: start;
+}
+
+.factura-registro__campos input,
+.factura-registro__campos select {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 2.75rem;
 }
 
 .factura-registro__campos input[readonly] {
