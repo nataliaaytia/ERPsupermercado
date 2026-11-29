@@ -33,7 +33,7 @@ public class NotaCreditoAplicacionService {
                 ? idempotencyKeyHeader.trim()
                 : "NOTA-" + request.getIdNota();
 
-        // 1. Verificación rápida de idempotencia por clave o por idNota
+        // Verificacion de idempotencia por clave o por idNota
         Optional<MovimientoAjusteSaldo> existentePorClave = movimientoRepository.findByClaveIdempotencia(claveIdempotencia);
         if (existentePorClave.isPresent()) {
             return mapearRespuesta(existentePorClave.get(), true, "Aplicación ya procesada previamente (idempotente por clave).");
@@ -44,14 +44,14 @@ public class NotaCreditoAplicacionService {
             return mapearRespuesta(existentePorNota.get(), true, "La nota de crédito ya fue aplicada anteriormente (idempotente).");
         }
 
-        // 2. Bloquear nota de crédito y obligación para evitar concurrencia
+        //Bloquear nota de credito y obligacion para evitar concurrencia
         NotaCredito nota = notaCreditoRepository.findByIdForUpdate(request.getIdNota())
                 .orElseThrow(() -> new NegocioException("Nota de crédito no encontrada con ID: " + request.getIdNota(), HttpStatus.NOT_FOUND));
 
         FacturaProveedor factura = facturaRepository.findByIdForUpdate(nota.getFactura().getIdFactura())
                 .orElseThrow(() -> new NegocioException("Obligación de compra (factura) asociada no encontrada.", HttpStatus.NOT_FOUND));
 
-        // 3. Validar estado de la nota de crédito
+        //Validar estado de la nota de credito
         if (!"VALIDADA".equalsIgnoreCase(nota.getEstado())) {
             throw new NegocioException(
                     "La nota de crédito debe estar en estado VALIDADA para aplicarse. Estado actual: " + nota.getEstado(),
@@ -59,13 +59,13 @@ public class NotaCreditoAplicacionService {
             );
         }
 
-        // 4. Validar importe de la nota
+        //Validar importe de la nota
         BigDecimal montoNota = nota.getMonto();
         if (montoNota == null || montoNota.compareTo(BigDecimal.ZERO) <= 0) {
             throw new NegocioException("El importe de la nota de crédito debe ser mayor a cero.", HttpStatus.BAD_REQUEST);
         }
 
-        // 5. Validar saldo ajustable y regla: saldo nunca por debajo de cero
+        //Validar saldo ajustable y regla: saldo nunca por debajo de cero
         BigDecimal saldoAnterior = factura.getSaldoEfectivo();
         if (saldoAnterior.compareTo(BigDecimal.ZERO) <= 0 || "ANULADA".equalsIgnoreCase(factura.getEstado())) {
             throw new NegocioException("La obligación de compra no tiene saldo ajustable disponible.", HttpStatus.UNPROCESSABLE_ENTITY);
@@ -79,7 +79,7 @@ public class NotaCreditoAplicacionService {
             );
         }
 
-        // 6. Calcular nuevo saldo y actualizar estados
+        //Calcular nuevo saldo y actualizar estados
         BigDecimal saldoNuevo = saldoAnterior.subtract(montoNota);
         factura.setSaldoPendiente(saldoNuevo);
         if (saldoNuevo.compareTo(BigDecimal.ZERO) == 0) {
@@ -93,7 +93,7 @@ public class NotaCreditoAplicacionService {
         facturaRepository.save(factura);
         notaCreditoRepository.save(nota);
 
-        // 7. Guardar el movimiento de ajuste
+        //Guardar el movimiento de ajuste
         MovimientoAjusteSaldo movimiento = MovimientoAjusteSaldo.builder()
                 .factura(factura)
                 .notaCredito(nota)
