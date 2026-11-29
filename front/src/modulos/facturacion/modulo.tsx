@@ -14,13 +14,13 @@ export const moduloFacturacion: ModuloConfig = {
     {
       ruta: 'registrar',
       etiqueta: 'Registrar factura',
-      descripcion: 'Registra los datos fiscales y las líneas de la factura comercial de una orden recibida.',
+      descripcion: 'Registra los datos fiscales y las líneas de la factura comercial de una orden confirmada.',
       elemento: <PaginaRegistrar />,
     },
     {
       ruta: 'validacion',
       etiqueta: 'Validación y pagos',
-      descripcion: 'Compara factura, orden de compra y recepción (3-way matching) y envía a pagos las conformes.',
+      descripcion: 'Consulta facturas guardadas, compara factura, orden de compra y recepción (3-way matching) y envía a pagos las conformes.',
       elemento: <ValidacionFacturas />,
     },
   ],

@@ -1,4 +1,5 @@
 export type EstadoFactura =
+  | 'Borrador'
   | 'Registrada'
   | 'Validada'
   | 'Con inconsistencias'
@@ -10,6 +11,8 @@ export interface DetalleFactura {
   descripcion: string;
   cantidad: number;
   precioUnitario: number;
+  /** Importe de descuento aplicado a toda la línea, en Bs. */
+  descuento?: number;
   subtotal: number;
 }
 
@@ -45,7 +48,13 @@ export interface Factura {
   fechaEmision: string;
   fechaRegistro: string;
   condicionPago: string;
+  // Opcionales para mantener compatibilidad con las facturas locales anteriores.
+  moneda?: 'BOB';
+  version?: number;
   detalles: DetalleFactura[];
+  subtotalBruto?: number;
+  descuentoTotal?: number;
+  totalDeclarado?: number;
   total: number;
   estado: EstadoFactura;
   resultadoMatching?: ResultadoMatching;
@@ -55,8 +64,10 @@ export interface Factura {
 
 export interface DatosRegistroFactura {
   numeroFactura: string;
+  totalDeclarado?: string;
   idOrden: number;
   fechaEmision: string;
   condicionPago: string;
-  detalles: { idDetalleOrden: number; cantidad: string; precioUnitario: string }[];
+  moneda?: 'BOB';
+  detalles: { idDetalleOrden: number; cantidad: string; precioUnitario: string; descuento?: string }[];
 }

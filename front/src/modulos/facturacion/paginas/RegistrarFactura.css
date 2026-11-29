@@ -1,0 +1,162 @@
+/* Contenedor del formulario */
+
+.factura-registro {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+
+/* Campos de la factura */
+
+.factura-registro__campos {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.9rem;
+}
+
+.factura-registro__campos .campo {
+  min-width: 0;
+  margin: 0;
+}
+
+.factura-registro__campos input[readonly] {
+  color: var(--text-secondary);
+}
+
+/* Secciones del formulario */
+
+.factura-registro__seccion {
+  min-width: 0;
+}
+
+.factura-registro__seccion h3,
+.factura-registro__totales h3 {
+  margin: 0 0 0.5rem;
+}
+
+/* Tabla de productos */
+
+.factura-registro__tabla {
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.factura-registro__tabla table {
+  width: 100%;
+  min-width: 900px;
+}
+
+.factura-registro__tabla input {
+  width: 100%;
+  min-width: 76px;
+  box-sizing: border-box;
+}
+
+.factura-registro__tabla td:first-child {
+  min-width: 130px;
+}
+
+.factura-registro__tabla small {
+  display: block;
+  margin-top: 0.3rem;
+  color: var(--text-secondary);
+}
+
+/* Resumen de importes */
+
+.factura-registro__totales {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.25rem;
+  padding: 1rem;
+  background: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+}
+
+.factura-registro__resumen {
+  min-width: 0;
+  margin: 0;
+}
+
+.factura-registro__resumen > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.45rem 0;
+}
+
+.factura-registro__resumen dt {
+  color: var(--text-secondary);
+}
+
+.factura-registro__resumen dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.factura-registro__resumen .factura-registro__total {
+  margin-top: 0.5rem;
+  padding-top: 0.8rem;
+  border-top: 1px solid var(--border-strong);
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.factura-registro__total dt {
+  color: var(--text-primary);
+}
+
+/* Secciones desplegables de comparación */
+
+.factura-registro__comparacion {
+  min-width: 0;
+  padding: 0.8rem;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+}
+
+.factura-registro__comparacion summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.factura-registro__comparacion[open] summary {
+  margin-bottom: 0.75rem;
+}
+
+/* Estados de validación */
+
+.factura-registro__tabla .factura-registro__error {
+  color: var(--danger);
+}
+
+.factura-registro__advertencia {
+  color: var(--warning);
+}
+
+/* Diseño adaptable */
+
+@media (max-width: 1050px) {
+  .factura-registro__campos {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 650px) {
+  .factura-registro__campos,
+  .factura-registro__totales {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .factura-registro__totales {
+    padding: 0.75rem;
+  }
+
+  .factura-registro__resumen > div {
+    flex-wrap: wrap;
+  }
+}

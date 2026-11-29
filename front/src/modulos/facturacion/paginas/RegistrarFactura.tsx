@@ -5,15 +5,32 @@ import { catalogos } from '../../../config/catalogos';
 import { fechaHoy } from '../../../utilidades/fechas';
 import { moneda, redondear } from '../../../utilidades/formato';
 import type { OrdenCompra } from '../../ordenesCompra/tipos';
-import { lineasFacturables, ordenesFacturables, proveedorDeOrden, registrarFactura } from '../servicios/facturas';
+import { calcularImportesLinea, importeOrden, lineasFacturables, ordenesFacturables, proveedorDeOrden, registrarFactura, type LineaFacturable } from '../servicios/facturas';
 import { conciliarConRecepciones } from '../servicios/conciliacionRecepciones';
 import ConciliacionRecepciones from '../componentes/ConciliacionRecepciones';
 import { analizarDiferenciasPrecio } from '../servicios/diferenciasPrecio';
 import DiferenciasPrecio from '../componentes/DiferenciasPrecio';
+import './RegistrarFactura.css';
 
 interface LineaFormulario {
   cantidad: string;
   precioUnitario: string;
+  descuento: string;
+  descuentoManual: boolean;
+}
+
+function descuentoSugerido(linea: LineaFacturable, cantidad: number): string {
+  return String(Math.max(0, redondear(cantidad * redondear(linea.precioLista) - importeOrden(linea, cantidad))));
+}
+
+function valoresIniciales(linea: LineaFacturable, usarRecepcion: boolean): LineaFormulario {
+  const cantidad = usarRecepcion ? linea.cantidadPorFacturar : Math.max(0, linea.cantidadOrdenada - linea.cantidadFacturada);
+  return {
+    cantidad: cantidad > 0 ? String(cantidad) : '',
+    precioUnitario: String(redondear(linea.precioLista)),
+    descuento: descuentoSugerido(linea, cantidad),
+    descuentoManual: false,
+  };
 }
 
 function FormularioFactura({ orden }: { orden: OrdenCompra }) {
@@ -21,52 +38,59 @@ function FormularioFactura({ orden }: { orden: OrdenCompra }) {
   const navegar = useNavigate();
   const lineas = lineasFacturables(compras, orden);
   const proveedor = proveedorDeOrden(compras, orden);
-
   const [numeroFactura, setNumeroFactura] = useState('');
+  const [codigoAutorizacion, setCodigoAutorizacion] = useState('');
+  const [totalDeclarado, setTotalDeclarado] = useState('');
   const [fechaEmision, setFechaEmision] = useState(fechaHoy);
   const [condicionPago, setCondicionPago] = useState<string>(catalogos.condicionesPagoFactura[0].codigo);
   const [error, setError] = useState('');
-  // Se propone facturar lo aceptado pendiente al precio de la orden.
-  const [valores, setValores] = useState<Record<number, LineaFormulario>>(() =>
-    Object.fromEntries(
-      lineas.map((linea) => [
-        linea.idDetalleOrden,
-        {
-          cantidad: linea.cantidadPorFacturar > 0 ? String(linea.cantidadPorFacturar) : '',
-          precioUnitario: String(linea.precioUnitario),
-        },
-      ]),
-    ),
-  );
+  const [valores, setValores] = useState<Record<number, LineaFormulario>>(() => {
+    const usarRecepcion = lineas.some((linea) => linea.cantidadPorFacturar > 0);
+    return Object.fromEntries(lineas.map((linea) => [linea.idDetalleOrden, valoresIniciales(linea, usarRecepcion)]));
+  });
 
-  const total = redondear(
-    Object.values(valores).reduce(
-      (suma, valor) => suma + (Number(valor.cantidad) || 0) * (Number(valor.precioUnitario) || 0),
-      0,
-    ),
-  );
+  const importes = lineas.map((linea) => {
+    const valor = valores[linea.idDetalleOrden];
+    const cantidad = Number(valor?.cantidad || 0);
+    const calculado = calcularImportesLinea(cantidad, Number(valor?.precioUnitario || 0), Number(valor?.descuento || 0));
+    return { linea, valor, cantidad, calculado, esperado: importeOrden(linea, cantidad) };
+  });
+  const subtotalBruto = redondear(importes.reduce((suma, item) => suma + (item.calculado?.bruto ?? 0), 0));
+  const descuentos = redondear(importes.reduce((suma, item) => suma + (item.calculado?.descuento ?? 0), 0));
+  const total = redondear(importes.reduce((suma, item) => suma + (item.calculado?.subtotal ?? 0), 0));
+  const esperado = redondear(importes.reduce((suma, item) => suma + item.esperado, 0));
+  const diferencia = redondear(total - esperado);
+  const declarado = totalDeclarado.trim() ? Number(totalDeclarado) : null;
+  const diferenciaDeclarada = declarado !== null && Number.isFinite(declarado) ? redondear(declarado - total) : null;
 
-  // SCRUM-673: conciliación en vivo con las recepciones parciales de la orden.
+  // La conciliación informa al usuario, pero no bloquea el guardado del borrador.
   const conciliacion = conciliarConRecepciones(
     compras,
     orden.idOrden,
-    new Map(Object.entries(valores).map(([id, valor]) => [Number(id), Number(valor.cantidad) || 0])),
+    new Map(Object.entries(valores).map(([id, valor]) => [Number(id), Math.max(0, Number(valor.cantidad) || 0)])),
   );
   const excedeLoAceptado = conciliacion !== null && !conciliacion.conforme;
-
-  // SCRUM-674: diferencias de precio frente a la orden, en vivo.
   const diferenciasPrecio = analizarDiferenciasPrecio(
     compras,
     orden.idOrden,
-    Object.entries(valores).map(([id, valor]) => ({
-      idDetalleOrden: Number(id),
-      cantidad: Number(valor.cantidad) || 0,
-      precioUnitario: Number(valor.precioUnitario) || 0,
+    importes.filter((item) => item.calculado !== null).map((item) => ({
+      idDetalleOrden: item.linea.idDetalleOrden,
+      cantidad: item.cantidad,
+      precioUnitario: redondear((item.calculado?.subtotal ?? 0) / item.cantidad),
     })),
   );
 
-  const cambiar = (id: number, campo: keyof LineaFormulario, valor: string) =>
-    setValores((actuales) => ({ ...actuales, [id]: { ...actuales[id], [campo]: valor } }));
+  const cambiar = (linea: LineaFacturable, campo: 'cantidad' | 'precioUnitario' | 'descuento', valor: string) => {
+    setValores((actuales) => {
+      const anterior = actuales[linea.idDetalleOrden] ?? valoresIniciales(linea, true);
+      const siguiente = { ...anterior, [campo]: valor };
+      if (campo === 'descuento') siguiente.descuentoManual = true;
+      if (campo === 'cantidad' && !siguiente.descuentoManual) {
+        siguiente.descuento = descuentoSugerido(linea, Math.max(0, Number(valor) || 0));
+      }
+      return { ...actuales, [linea.idDetalleOrden]: siguiente };
+    });
+  };
 
   const guardar = (evento: FormEvent<HTMLFormElement>) => {
     evento.preventDefault();
@@ -74,25 +98,43 @@ function FormularioFactura({ orden }: { orden: OrdenCompra }) {
     try {
       registrarFactura({
         numeroFactura,
+        totalDeclarado,
         idOrden: orden.idOrden,
         fechaEmision,
         condicionPago,
-        detalles: Object.entries(valores).map(([id, valor]) => ({ idDetalleOrden: Number(id), ...valor })),
+        moneda: 'BOB',
+        detalles: Object.entries(valores).map(([id, valor]) => ({ idDetalleOrden: Number(id), cantidad: valor.cantidad, precioUnitario: valor.precioUnitario, descuento: valor.descuento })),
       });
       navegar('/facturacion/validacion');
     } catch (fallo) {
-      setError(fallo instanceof Error ? fallo.message : 'No se pudo registrar la factura.');
+      setError(fallo instanceof Error ? fallo.message : 'No se pudo guardar la factura.');
     }
   };
 
   return (
-    <form className="tarjeta" onSubmit={guardar} noValidate>
-      <h2>Factura de {proveedor?.razonSocial ?? 'proveedor'} · {orden.numero}</h2>
-
-      <div className="fila-campos">
+    <form className="tarjeta factura-registro" onSubmit={guardar}>
+      <header className="resumen">
+        <h2>Factura de {proveedor?.razonSocial ?? 'proveedor'} · {orden.numero}</h2>
+        <span className="etiqueta etiqueta--info">Borrador · Versión 1</span>
+      </header>
+      <p className="texto-secundario">Almacenamiento local: los borradores se guardan en este navegador.</p>
+      <div className="factura-registro__campos">
         <label className="campo">
           Número de factura
-          <input value={numeroFactura} onChange={(e) => setNumeroFactura(e.target.value)} placeholder="Ej. F-001245" required />
+          <input value={numeroFactura} onChange={(e) => setNumeroFactura(e.target.value)} placeholder="Ej. 50" required maxLength={20} />
+        </label>
+        <label className="campo factura-registro__autorizacion">
+          Código Único de Factura (CUF) — opcional
+          <input
+            value={codigoAutorizacion}
+            onChange={(e) => setCodigoAutorizacion(e.target.value)}
+            placeholder="Ingresa el código de autorización fiscal"
+            maxLength={128}
+            aria-describedby="factura-cuf-ayuda"
+          />
+          <small id="factura-cuf-ayuda" className="texto-secundario">
+            Código que figura en la factura electrónica del proveedor. Si no lo tienes, deja el campo vacío.
+          </small>
         </label>
         <label className="campo">
           NIT del proveedor
@@ -106,88 +148,89 @@ function FormularioFactura({ orden }: { orden: OrdenCompra }) {
           Condición de pago
           <select value={condicionPago} onChange={(e) => setCondicionPago(e.target.value)}>
             {catalogos.condicionesPagoFactura.map((condicion) => (
-              <option key={condicion.codigo} value={condicion.codigo}>
-                {condicion.nombre}
-              </option>
+              <option key={condicion.codigo} value={condicion.codigo}>{condicion.nombre}</option>
             ))}
           </select>
         </label>
+        <label className="campo">
+          Moneda
+          <input value="Bolivianos (Bs)" readOnly />
+        </label>
       </div>
 
-      <div className="tabla-contenedor">
-        <table>
-          <thead>
-            <tr>
-              <th>Producto</th>
-              <th>Ordenadas</th>
-              <th>Aceptadas</th>
-              <th>Ya facturadas</th>
-              <th>Cantidad facturada</th>
-              <th>Precio unitario (Bs)</th>
-            </tr>
-          </thead>
-          <tbody>
-            {lineas.map((linea) => (
-              <tr key={linea.idDetalleOrden}>
-                <td>{linea.descripcion}</td>
-                <td>{linea.cantidadOrdenada}</td>
-                <td>{linea.cantidadAceptada}</td>
-                <td>{linea.cantidadFacturada}</td>
-                <td>
-                  <input
-                    type="number"
-                    min="0"
-                    step="1"
-                    aria-label={`Cantidad facturada de ${linea.descripcion}`}
-                    value={valores[linea.idDetalleOrden]?.cantidad ?? ''}
-                    onChange={(e) => cambiar(linea.idDetalleOrden, 'cantidad', e.target.value)}
-                  />
-                </td>
-                <td>
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    aria-label={`Precio unitario de ${linea.descripcion}`}
-                    value={valores[linea.idDetalleOrden]?.precioUnitario ?? ''}
-                    onChange={(e) => cambiar(linea.idDetalleOrden, 'precioUnitario', e.target.value)}
-                  />
-                </td>
+      <section className="factura-registro__seccion" aria-labelledby="detalle-factura">
+        <div className="resumen">
+          <h3 id="detalle-factura">Detalle de productos</h3>
+          <button type="button" className="btn-secundario" onClick={() => {
+            const usarRecepcion = lineas.some((linea) => linea.cantidadPorFacturar > 0);
+            setValores(Object.fromEntries(lineas.map((linea) => [linea.idDetalleOrden, valoresIniciales(linea, usarRecepcion)])));
+          }}>Restablecer valores de la orden</button>
+        </div>
+        <p className="texto-secundario">Los valores se proponen desde la orden y las recepciones disponibles. Ajusta únicamente lo que figure distinto en la factura del proveedor. Deja vacía la cantidad de productos no incluidos.</p>
+        <div className="tabla-contenedor factura-registro__tabla">
+          <table>
+            <thead>
+              <tr>
+                <th>Producto</th><th>Ordenadas</th><th>Aceptadas</th><th>Ya facturadas</th>
+                <th>Precio acordado (neto)</th><th>Cantidad facturada</th><th>Precio factura (Bs)</th>
+                <th>Descuento línea (Bs)</th><th>Subtotal (Bs)</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-
-      <p className="texto-secundario">
-        Se proponen las cantidades aceptadas en recepción al precio de la orden. Si la factura física
-        dice otra cosa, cámbialo: la validación de tres vías detectará las diferencias.
-      </p>
-
-      {conciliacion && <ConciliacionRecepciones resultado={conciliacion} />}
-      {diferenciasPrecio && <DiferenciasPrecio resultado={diferenciasPrecio} />}
-
-      <div className="resumen">
-        <span>Total facturado:</span>
-        <strong>{moneda(total)}</strong>
-      </div>
-
-      {error && (
-        <p className="alerta alerta--error" role="alert">
-          {error}
+            </thead>
+            <tbody>
+              {importes.map(({ linea, valor, calculado, esperado }) => (
+                <tr key={linea.idDetalleOrden}>
+                  <td>{linea.descripcion}</td>
+                  <td>{linea.cantidadOrdenada}</td><td>{linea.cantidadAceptada}</td><td>{linea.cantidadFacturada}</td>
+                  <td><strong>{moneda(linea.precioUnitario)}</strong><small>Importe esperado: {moneda(esperado)}</small></td>
+                  <td><input type="number" min="1" step="1" aria-label={`Cantidad facturada de ${linea.descripcion}`} value={valor?.cantidad ?? ''} onChange={(e) => cambiar(linea, 'cantidad', e.target.value)} /></td>
+                  <td><input type="number" min="0.01" step="0.01" aria-label={`Precio unitario de ${linea.descripcion}`} value={valor?.precioUnitario ?? ''} onChange={(e) => cambiar(linea, 'precioUnitario', e.target.value)} /></td>
+                  <td><input type="number" min="0" step="0.01" aria-label={`Descuento de ${linea.descripcion}`} value={valor?.descuento ?? '0'} onChange={(e) => cambiar(linea, 'descuento', e.target.value)} /></td>
+                  <td><strong>{moneda(calculado?.subtotal ?? 0)}</strong>{valor?.cantidad && !calculado && <small className="factura-registro__error">Revisa los importes</small>}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+      {excedeLoAceptado && (
+        <p className="alerta alerta--advertencia" role="status">
+          Hay cantidades pendientes de conciliación con las recepciones. Puedes guardar el borrador,
+          pero deberá revisarse antes de aprobar la factura.
         </p>
       )}
-
+      {conciliacion && <ConciliacionRecepciones resultado={conciliacion} />}
+      {diferenciasPrecio && <details className="factura-registro__comparacion">
+        <summary>Ver diferencias de precio unitario (neto)</summary>
+        <p className="texto-secundario">La comparación unitaria redondea a dos decimales. Para los importes exactos utiliza el resumen de abajo.</p>
+        <DiferenciasPrecio resultado={diferenciasPrecio} />
+      </details>}
+      <section className="factura-registro__totales" aria-label="Resumen de importes">
+        <div>
+          <h3>Importe del documento fiscal</h3>
+          <label className="campo">
+            Total declarado en factura (Bs)
+            <input type="number" min="0.01" step="0.01" placeholder="Ej. 697,50" value={totalDeclarado} onChange={(e) => setTotalDeclarado(e.target.value)} />
+          </label>
+          <p className="texto-secundario">Copia el total del documento. Puedes dejarlo pendiente en el borrador.</p>
+          {diferenciaDeclarada !== null && <p className={`alerta ${diferenciaDeclarada === 0 ? 'alerta--exito' : 'alerta--advertencia'}`} role="status">{diferenciaDeclarada === 0 ? 'El total declarado coincide con el cálculo.' : `Diferencia de captura: ${moneda(diferenciaDeclarada)}. Revisa antes de remitir.`}</p>}
+        </div>
+        <dl className="factura-registro__resumen">
+          <div><dt>Importe esperado (orden)</dt><dd>{moneda(esperado)}</dd></div>
+          <div><dt>Subtotal bruto</dt><dd>{moneda(subtotalBruto)}</dd></div>
+          <div><dt>Descuentos</dt><dd>− {moneda(descuentos)}</dd></div>
+          <div><dt>Diferencia frente a la orden</dt><dd className={diferencia === 0 ? '' : 'factura-registro__advertencia'}>{moneda(diferencia)}</dd></div>
+          <div className="factura-registro__total"><dt>Total calculado</dt><dd>{moneda(total)}</dd></div>
+        </dl>
+      </section>
+      {error && <p className="alerta alerta--error" role="alert">{error}</p>}
       <div className="acciones">
-        <button type="submit" disabled={excedeLoAceptado}>
-          Registrar factura
-        </button>
+        <button type="submit" disabled={!proveedor}>Guardar borrador</button>
       </div>
     </form>
   );
 }
 
-/** Registro de la factura comercial del proveedor para una orden recibida. */
+/** Registro de la factura comercial del proveedor para una orden confirmada. */
 export default function RegistrarFactura() {
   const compras = useCompras();
   const [idOrden, setIdOrden] = useState('');
@@ -197,26 +240,24 @@ export default function RegistrarFactura() {
   if (disponibles.length === 0) {
     return (
       <p className="estado-vacio">
-        No hay órdenes con mercadería aceptada pendiente de facturar. Primero registra y valida la recepción
-        (Recepción → Revisión final).
+        No hay órdenes confirmadas con proveedor y líneas disponibles. Comprueba los datos de órdenes de compra
+        y proveedores. No es necesario validar la recepción para guardar un borrador.
       </p>
     );
   }
-
   return (
     <>
       <label className="campo">
-        Orden de compra recibida
+        Orden de compra
         <select value={idOrden} onChange={(e) => setIdOrden(e.target.value)}>
           <option value="">Selecciona una orden</option>
           {disponibles.map((item) => (
             <option key={item.idOrden} value={item.idOrden}>
-              {item.numero} · {proveedorDeOrden(compras, item)?.razonSocial ?? 'Proveedor'}
+              {item.numero} · {proveedorDeOrden(compras, item)?.razonSocial ?? 'Proveedor'} · {item.estado}
             </option>
           ))}
         </select>
       </label>
-
       {orden && <FormularioFactura key={orden.idOrden} orden={orden} />}
     </>
   );
