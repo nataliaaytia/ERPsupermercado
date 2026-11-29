@@ -3,7 +3,7 @@ import { useCompras } from '../../../estado/useCompras';
 import { notificarMensaje } from '../../../estado/almacenCompras';
 import { formatearFecha } from '../../../utilidades/fechas';
 import { moneda } from '../../../utilidades/formato';
-import { enviarAPagos, rechazarFactura, validarFactura } from '../servicios/facturas';
+import { enviarAPagos, precioNetoFacturado, rechazarFactura, validarFactura } from '../servicios/facturas';
 import { conciliarConRecepciones } from '../servicios/conciliacionRecepciones';
 import ConciliacionRecepciones from '../componentes/ConciliacionRecepciones';
 import { analizarDiferenciasPrecio } from '../servicios/diferenciasPrecio';
@@ -11,6 +11,7 @@ import DiferenciasPrecio from '../componentes/DiferenciasPrecio';
 import type { EstadoFactura, Factura } from '../tipos';
 
 const CLASE_ESTADO: Record<EstadoFactura, string> = {
+  Borrador: 'etiqueta etiqueta--info',
   Registrada: 'etiqueta etiqueta--info',
   Validada: 'etiqueta etiqueta--exito',
   'Con inconsistencias': 'etiqueta etiqueta--error',
@@ -29,7 +30,6 @@ function ejecutar(accion: () => void) {
 function DetalleMatching({ factura }: { factura: Factura }) {
   const resultado = factura.resultadoMatching;
   if (!resultado) return <p className="texto-secundario">Todavía no se ejecutó la validación de tres vías.</p>;
-
   return (
     <>
       <div className="tabla-contenedor">
@@ -66,15 +66,13 @@ function DetalleMatching({ factura }: { factura: Factura }) {
         </table>
       </div>
       {resultado.observaciones.map((observacion) => (
-        <p key={observacion} className="alerta alerta--advertencia">
-          {observacion}
-        </p>
+        <p key={observacion} className="alerta alerta--advertencia">{observacion}</p>
       ))}
     </>
   );
 }
 
-/** SCRUM-673: conciliación de una factura ya registrada con las recepciones parciales de su orden. */
+/** SCRUM-673: conciliación de una factura con las recepciones parciales de su orden. */
 function ConciliacionFactura({ compras, factura }: { compras: ReturnType<typeof useCompras>; factura: Factura }) {
   const resultado = conciliarConRecepciones(
     compras,
@@ -87,7 +85,7 @@ function ConciliacionFactura({ compras, factura }: { compras: ReturnType<typeof 
 
 /** SCRUM-674: diferencias de precio de una factura registrada frente a su orden. */
 function DiferenciasPrecioFactura({ compras, factura }: { compras: ReturnType<typeof useCompras>; factura: Factura }) {
-  const resultado = analizarDiferenciasPrecio(compras, factura.idOrden, factura.detalles);
+  const resultado = analizarDiferenciasPrecio(compras, factura.idOrden, factura.detalles.map((detalle) => ({ ...detalle, precioUnitario: precioNetoFacturado(detalle) })));
   return resultado ? <DiferenciasPrecio resultado={resultado} /> : null;
 }
 
@@ -100,42 +98,34 @@ export default function ValidacionFacturas() {
   if (facturas.length === 0) {
     return <p className="estado-vacio">Todavía no hay facturas registradas.</p>;
   }
-
   const ordenadas = [...facturas].sort((a, b) => b.idFactura - a.idFactura);
-
   return (
     <div className="lista-facturas">
+      <p className="texto-secundario">Almacenamiento local: las facturas se conservan en este navegador.</p>
       {ordenadas.map((factura) => {
         const abierta = idAbierta === factura.idFactura;
         const orden = ordenes.find((item) => item.idOrden === factura.idOrden);
-
         return (
           <article key={factura.idFactura} className="tarjeta">
             <header className="resumen">
               <div>
                 <h2>Factura {factura.numeroFactura}</h2>
                 <p className="texto-secundario">
-                  {factura.razonSocialProveedor} · NIT {factura.nitProveedor} · {orden?.numero}
+                  {factura.razonSocialProveedor} · NIT {factura.nitProveedor} · {orden?.numero ?? `Orden #${factura.idOrden}`}
                 </p>
               </div>
               <span className={CLASE_ESTADO[factura.estado]}>{factura.estado}</span>
             </header>
-
             <dl className="cantidades">
-              <div>
-                <dt>Emisión</dt>
-                <dd>{formatearFecha(factura.fechaEmision)}</dd>
-              </div>
-              <div>
-                <dt>Total facturado</dt>
-                <dd>{moneda(factura.total)}</dd>
-              </div>
-              <div>
-                <dt>Vencimiento</dt>
-                <dd>{factura.fechaVencimiento ? formatearFecha(factura.fechaVencimiento) : '—'}</dd>
-              </div>
+              <div><dt>Emisión</dt><dd>{formatearFecha(factura.fechaEmision)}</dd></div>
+              <div><dt>Total facturado</dt><dd>{moneda(factura.total)}</dd></div>
+              {factura.totalDeclarado !== undefined && <div><dt>Total declarado</dt><dd>{moneda(factura.totalDeclarado)}</dd></div>}
+              <div><dt>Versión</dt><dd>{factura.version ?? 1}</dd></div>
+              <div><dt>Vencimiento</dt><dd>{factura.fechaVencimiento ? formatearFecha(factura.fechaVencimiento) : '—'}</dd></div>
             </dl>
-
+            {factura.estado === 'Borrador' && (
+              <p className="texto-secundario">Borrador guardado. Todavía no se ha remitido a matching.</p>
+            )}
             <div className="acciones">
               {(factura.estado === 'Registrada' || factura.estado === 'Con inconsistencias') && (
                 <button type="button" onClick={() => ejecutar(() => validarFactura(factura.idFactura))}>
@@ -143,29 +133,17 @@ export default function ValidacionFacturas() {
                 </button>
               )}
               {factura.estado === 'Validada' && (
-                <button type="button" onClick={() => ejecutar(() => enviarAPagos(factura.idFactura))}>
-                  Enviar a pagos
-                </button>
+                <button type="button" onClick={() => ejecutar(() => enviarAPagos(factura.idFactura))}>Enviar a pagos</button>
               )}
               {factura.estado === 'Con inconsistencias' && (
-                <button
-                  type="button"
-                  className="btn-peligro"
-                  onClick={() => ejecutar(() => rechazarFactura(factura.idFactura))}
-                >
+                <button type="button" className="btn-peligro" onClick={() => ejecutar(() => rechazarFactura(factura.idFactura))}>
                   Rechazar factura
                 </button>
               )}
-              <button
-                type="button"
-                className="btn-secundario"
-                onClick={() => setIdAbierta(abierta ? null : factura.idFactura)}
-                aria-expanded={abierta}
-              >
+              <button type="button" className="btn-secundario" onClick={() => setIdAbierta(abierta ? null : factura.idFactura)} aria-expanded={abierta}>
                 {abierta ? 'Ocultar comparación' : 'Ver comparación'}
               </button>
             </div>
-
             {abierta && <DetalleMatching factura={factura} />}
             {abierta && <ConciliacionFactura compras={compras} factura={factura} />}
             {abierta && <DiferenciasPrecioFactura compras={compras} factura={factura} />}

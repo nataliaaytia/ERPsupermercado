@@ -8,14 +8,13 @@ export function PaginaRegistrar() {
   return (
     <>
       <RegistrarFactura />
-      {facturas.some((factura) => factura.estado === 'Registrada') && (
+      {facturas.some((factura) => factura.estado === 'Borrador' || factura.estado === 'Registrada') && (
         <SiguientePaso
-          texto="Hay facturas registradas que aún no pasaron la validación de tres vías."
+          texto="Hay facturas guardadas pendientes de revisión."
           a="/facturacion/validacion"
-          etiqueta="Validar facturas"
+          etiqueta="Consultar facturas"
         />
       )}
     </>
   );
 }
-
