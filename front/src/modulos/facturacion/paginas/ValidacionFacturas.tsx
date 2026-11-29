@@ -8,6 +8,7 @@ import { conciliarConRecepciones } from '../servicios/conciliacionRecepciones';
 import ConciliacionRecepciones from '../componentes/ConciliacionRecepciones';
 import { analizarDiferenciasPrecio } from '../servicios/diferenciasPrecio';
 import DiferenciasPrecio from '../componentes/DiferenciasPrecio';
+import DetalleFactura from '../componentes/DetalleFactura';
 import { validarImportesFactura } from '../servicios/importesFactura';
 import './RegistrarFactura.css';
 import type { EstadoFactura, Factura } from '../tipos';
@@ -138,6 +139,7 @@ export default function ValidacionFacturas() {
                 <small>{importes.conforme ? 'Validación aritmética correcta; matching pendiente.' : 'No está lista para remitir a matching.'}</small>
               </section>
             )}
+            <DetalleFactura factura={factura} numeroOrden={orden?.numero} importes={importes} />
             <div className="acciones">
               {(factura.estado === 'Registrada' || factura.estado === 'Con inconsistencias') && (
                 <button type="button" onClick={() => ejecutar(() => validarFactura(factura.idFactura))}>
