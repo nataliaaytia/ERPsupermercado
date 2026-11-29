@@ -297,10 +297,11 @@ for r in recepciones["recepcionesRegistradas"]:
         id_detalle_rec += 1
         inspeccion = inspeccionadas.get((r["idRecepcion"], d["idDetalleOrden"]))
         aceptada = inspeccion["cantidadConforme"] if inspeccion else 0
+        motivo = inspeccion.get("motivoRechazo") if inspeccion else None
         lineas.append(
-            "INSERT INTO detalle_recepcion (id_detalle, id_recepcion, producto_id, cantidad_recibida, cantidad_aceptada) "
+            "INSERT INTO detalle_recepcion (id_detalle, id_recepcion, producto_id, cantidad_recibida, cantidad_aceptada, observacion) "
             f"VALUES ({id_detalle_rec}, {r['idRecepcion']}, {producto_de_detalle[(r['idOrden'], d['idDetalleOrden'])]}, "
-            f"{d['cantidadRecibida']}, {aceptada}) ON CONFLICT (id_detalle) DO NOTHING;"
+            f"{d['cantidadRecibida']}, {aceptada}, {texto(motivo)}) ON CONFLICT (id_detalle) DO NOTHING;"
         )
         if inspeccion:
             id_inspeccion += 1

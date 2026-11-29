@@ -1,0 +1,23 @@
+.historial-matching {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.historial-matching__cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.historial-matching__vigente td {
+  font-weight: 600;
+}
+
+.historial-matching__referencia {
+  display: block;
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+  font-weight: 400;
+}

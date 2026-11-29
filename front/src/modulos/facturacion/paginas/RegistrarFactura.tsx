@@ -11,6 +11,8 @@ import { conciliarConRecepciones } from '../servicios/conciliacionRecepciones';
 import ConciliacionRecepciones from '../componentes/ConciliacionRecepciones';
 import { analizarDiferenciasPrecio } from '../servicios/diferenciasPrecio';
 import DiferenciasPrecio from '../componentes/DiferenciasPrecio';
+import { analizarDiferenciasProducto } from '../servicios/diferenciasProductoCantidad';
+import DiferenciasProductoCantidad from '../componentes/DiferenciasProductoCantidad';
 import { validarImportesFactura } from '../servicios/importesFactura';
 import type { DatosRegistroFactura, Factura } from '../tipos';
 import './RegistrarFactura.css';
@@ -121,6 +123,18 @@ function FormularioFactura({ orden, factura }: { orden: OrdenCompra; factura?: F
       cantidad: item.cantidad,
       precioUnitario: redondear((item.calculado?.subtotal ?? 0) / item.cantidad),
     })),
+  );
+
+  // SCRUM-675: productos ajenos, cantidades no aceptadas y excedentes por línea.
+  const diferenciasProducto = analizarDiferenciasProducto(
+    compras,
+    orden.idOrden,
+    importes.map((item) => ({
+      idDetalleOrden: item.linea.idDetalleOrden,
+      descripcion: item.linea.descripcion,
+      cantidad: Number.isFinite(item.cantidad) ? Math.max(0, item.cantidad) : 0,
+    })),
+    factura?.idFactura,
   );
 
   const cambiar = (linea: LineaFacturable, campo: 'cantidad' | 'precioUnitario' | 'descuento' | 'impuestoAdicional', valor: string) => {
@@ -254,6 +268,12 @@ function FormularioFactura({ orden, factura }: { orden: OrdenCompra; factura?: F
         <details className="factura-registro__comparacion">
           <summary>Ver conciliación con recepciones</summary>
           <ConciliacionRecepciones resultado={conciliacion} />
+        </details>
+      )}
+      {diferenciasProducto && diferenciasProducto.lineas.length > 0 && (
+        <details className="factura-registro__comparacion" open={!diferenciasProducto.conforme}>
+          <summary>Ver diferencias de productos y cantidades</summary>
+          <DiferenciasProductoCantidad resultado={diferenciasProducto} />
         </details>
       )}
       {diferenciasPrecio && <details className="factura-registro__comparacion">

@@ -41,6 +41,25 @@ export interface ResultadoMatching {
   observaciones: string[];
 }
 
+/** SCRUM-678: motivo por el que se ejecutó una evaluación de matching. */
+export type MotivoEvaluacionMatching =
+  | 'Primera evaluación'
+  | 'Versión corregida'
+  | 'Cambio en recepción validada'
+  | 'Versión corregida y cambio en recepción';
+
+/** SCRUM-678: un resultado de matching conservado en el historial. */
+export interface EvaluacionMatching {
+  intento: number;
+  /** Versión de la factura que se analizó. */
+  version: number;
+  referenciaRemision?: string;
+  motivo: MotivoEvaluacionMatching;
+  /** Huella de las recepciones validadas usadas en la evaluación. */
+  huellaRecepciones: string;
+  resultado: ResultadoMatching;
+}
+
 /** Constancia local de remisión de una versión concreta. */
 export interface RemisionMatching {
   referencia: string;
@@ -74,6 +93,8 @@ export interface Factura {
   estado: EstadoFactura;
   remisionMatching?: RemisionMatching;
   resultadoMatching?: ResultadoMatching;
+  /** SCRUM-678: todas las evaluaciones de matching, de la más antigua a la más reciente. */
+  historialMatching?: EvaluacionMatching[];
   fechaVencimiento?: string;
   fechaEnvioPagos?: string;
 }

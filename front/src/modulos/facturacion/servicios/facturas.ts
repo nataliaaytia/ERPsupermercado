@@ -15,6 +15,7 @@ import {
   calcularImportesLinea,
   validarImportesFactura,
 } from './importesFactura';
+import { historialDe, registrarEvaluacion } from './historialMatching';
 
 export { calcularImportesLinea } from './importesFactura';
 
@@ -579,6 +580,8 @@ function guardarFactura(
     version: anterior ? (anterior.version ?? 1) + 1 : 1,
     fechaVersion: new Date().toISOString(),
     historialVersiones: historial,
+    // SCRUM-678: el historial de matching sigue a la factura entre versiones.
+    historialMatching: anterior ? historialDe(anterior) : undefined,
 
     detalles,
     subtotalBruto: importes.bruto,
@@ -922,6 +925,9 @@ export function remitirFactura(
 }
 
 export function validarFactura(idFactura: number): void {
+  const previa = obtenerCompras().facturas.find((item) => item.idFactura === idFactura);
+  const intentosPrevios = previa ? historialDe(previa).length : 0;
+
   cambiarFactura(
     idFactura,
     (factura, compras) => {
@@ -932,6 +938,8 @@ export function validarFactura(idFactura: number): void {
       }
 
       const resultado = calcularMatching(compras, factura);
+      // SCRUM-678: conserva cada resultado; sin cambios no se registra otro.
+      const historialMatching = registrarEvaluacion(compras, factura, resultado);
 
       const condicion = catalogos.condicionesPagoFactura.find(
         (item) => item.codigo === factura.condicionPago,
@@ -940,6 +948,7 @@ export function validarFactura(idFactura: number): void {
       return {
         ...factura,
         resultadoMatching: resultado,
+        historialMatching,
 
         estado: resultado.conforme
           ? 'Validada'
@@ -953,7 +962,9 @@ export function validarFactura(idFactura: number): void {
           : undefined,
       };
     },
-    'Validación de tres vías ejecutada.',
+    intentosPrevios === 0
+      ? 'Validación de tres vías ejecutada.'
+      : `Matching repetido: se registró el intento ${intentosPrevios + 1} y se conserva el historial.`,
   );
 }
 
