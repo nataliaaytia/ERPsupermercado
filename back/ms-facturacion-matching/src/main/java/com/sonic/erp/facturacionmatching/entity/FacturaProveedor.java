@@ -43,6 +43,9 @@ public class FacturaProveedor {
     @Column(precision = 18, scale = 2)
     private BigDecimal montoTotal;
 
+    @Column(precision = 18, scale = 2)
+    private BigDecimal saldoPendiente;
+
     private String estado;
 
     @Column(length = 1000)
@@ -53,4 +56,8 @@ public class FacturaProveedor {
     private LocalDate fechaVencimiento;
 
     private LocalDateTime fechaEnvioPagos;
+
+    public BigDecimal getSaldoEfectivo() {
+        return saldoPendiente != null ? saldoPendiente : (montoTotal != null ? montoTotal : BigDecimal.ZERO);
+    }
 }
