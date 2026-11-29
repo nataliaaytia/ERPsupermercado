@@ -14,7 +14,6 @@ import {
   precioNetoFacturado,
   rechazarFactura,
   remitirFactura,
-  validarFactura,
 } from '../servicios/facturas';
 
 import { conciliarConRecepciones } from '../servicios/conciliacionRecepciones';
@@ -34,6 +33,7 @@ import { esDevolvible, puedeDevolver, versionDevuelta } from '../servicios/devol
 import { FormularioDevolucion, HistorialDevoluciones, ObservacionDevolucion } from '../componentes/DevolucionFactura';
 import { aprobacionVigente, estadoAprobacion, puedeAprobar } from '../servicios/aprobacionFactura';
 import { ConfirmacionAprobacion, ConstanciaAprobacion } from '../componentes/AprobacionFactura';
+import { ejecutarMatching, esRemitida } from '../servicios/matchingTresVias';
 import { validarImportesFactura } from '../servicios/importesFactura';
 
 import {
@@ -77,13 +77,24 @@ function DetalleMatching({ factura }: { factura: Factura }) {
   if (!resultado) {
     return (
       <p className="texto-secundario">
-        Todavía no se ejecutó la validación de tres vías.
+        Todavía no se ejecutó el matching de esta versión.
       </p>
     );
   }
 
+  // SCRUM-682: resultado por versión con referencias de cada línea.
+  const conReferencias = resultado.lineas.some((linea) => linea.referencias?.length);
+
   return (
     <>
+      <p>
+        <span className={resultado.conforme ? 'etiqueta etiqueta--exito' : 'etiqueta etiqueta--error'}>
+          {resultado.conforme ? 'Matching conforme' : 'Matching observado'}
+        </span>
+        {resultado.version !== undefined && (
+          <span className="texto-secundario"> · Versión {resultado.version}</span>
+        )}
+      </p>
       <div className="tabla-contenedor">
         <table>
           <thead>
@@ -95,6 +106,7 @@ function DetalleMatching({ factura }: { factura: Factura }) {
               <th>Precio orden</th>
               <th>Precio factura</th>
               <th>Resultado</th>
+              {conReferencias && <th>Referencias</th>}
             </tr>
           </thead>
 
@@ -125,6 +137,15 @@ function DetalleMatching({ factura }: { factura: Factura }) {
                     </p>
                   )}
                 </td>
+                {conReferencias && (
+                  <td>
+                    <ul className="texto-secundario lista-referencias-matching">
+                      {(linea.referencias ?? []).map((referencia) => (
+                        <li key={referencia}>{referencia}</li>
+                      ))}
+                    </ul>
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>
@@ -219,6 +240,19 @@ export default function ValidacionFacturas() {
   const [idDevolucion, setIdDevolucion] = useState<number | null>(null);
   // SCRUM-681: factura con la confirmación de aprobación abierta.
   const [idAprobacion, setIdAprobacion] = useState<number | null>(null);
+  // SCRUM-682: factura cuyo matching se está ejecutando (evita ejecutarlo dos veces).
+  const [idEjecutando, setIdEjecutando] = useState<number | null>(null);
+
+  async function correrMatching(idFactura: number) {
+    setIdEjecutando(idFactura);
+    try {
+      await ejecutarMatching(idFactura);
+    } catch (fallo) {
+      notificarMensaje(fallo instanceof Error ? fallo.message : 'No se pudo ejecutar el matching.', 'error');
+    } finally {
+      setIdEjecutando(null);
+    }
+  }
 
   const { facturas, ordenes } = compras;
 
@@ -571,25 +605,20 @@ export default function ValidacionFacturas() {
               {reevaluacion.evaluable && !reevaluacion.primera && (
                 <button
                   type="button"
-                  disabled={!reevaluacion.motivo}
-                  onClick={() =>
-                    ejecutar(() => validarFactura(factura.idFactura))
-                  }
+                  disabled={!reevaluacion.motivo || !esRemitida(factura) || idEjecutando !== null}
+                  onClick={() => void correrMatching(factura.idFactura)}
                 >
-                  Repetir matching
+                  {idEjecutando === factura.idFactura ? 'Ejecutando matching…' : 'Repetir matching'}
                 </button>
               )}
 
-              {reevaluacion.primera &&
-                (factura.estado === 'Registrada' ||
-                factura.estado === 'Con inconsistencias') && (
+              {reevaluacion.primera && esRemitida(factura) && (
                 <button
                   type="button"
-                  onClick={() =>
-                    ejecutar(() => validarFactura(factura.idFactura))
-                  }
+                  disabled={idEjecutando !== null}
+                  onClick={() => void correrMatching(factura.idFactura)}
                 >
-                  Validar (3 vías)
+                  {idEjecutando === factura.idFactura ? 'Ejecutando matching…' : 'Ejecutar matching'}
                 </button>
               )}
 

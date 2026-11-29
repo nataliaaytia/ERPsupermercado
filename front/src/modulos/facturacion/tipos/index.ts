@@ -30,6 +30,8 @@ export interface LineaMatching {
   precioFacturado: number;
   conforme: boolean;
   observacion: string;
+  /** SCRUM-682: referencias de la línea (orden, remitos, inspecciones). */
+  referencias?: string[];
 }
 
 export interface ResultadoMatching {
@@ -39,6 +41,8 @@ export interface ResultadoMatching {
   totalFacturado: number;
   lineas: LineaMatching[];
   observaciones: string[];
+  /** SCRUM-682: versión de la factura evaluada. */
+  version?: number;
 }
 
 /** SCRUM-678: motivo por el que se ejecutó una evaluación de matching. */

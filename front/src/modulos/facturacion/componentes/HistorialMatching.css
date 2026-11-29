@@ -21,3 +21,12 @@
   font-size: 0.8rem;
   font-weight: 400;
 }
+
+/* SCRUM-682: referencias por línea en el resultado del matching. */
+.lista-referencias-matching {
+  display: grid;
+  gap: 0.15rem;
+  margin: 0;
+  padding-left: 1rem;
+  font-size: 0.8rem;
+}
