@@ -1,6 +1,7 @@
 import { Receipt } from 'lucide-react';
 import type { ModuloConfig } from '../../app/tiposModulo';
 import ValidacionFacturas from './paginas/ValidacionFacturas';
+import DashboardAbastecimiento from './paginas/DashboardAbastecimiento';
 import { PaginaRegistrar } from './vistas';
 
 export const moduloFacturacion: ModuloConfig = {
@@ -22,6 +23,12 @@ export const moduloFacturacion: ModuloConfig = {
       etiqueta: 'Validación y pagos',
       descripcion: 'Consulta facturas guardadas, compara factura, orden de compra y recepción (3-way matching) y envía a pagos las conformes.',
       elemento: <ValidacionFacturas />,
+    },
+    {
+      ruta: 'dashboard',
+      etiqueta: 'Dashboard de compras',
+      descripcion: 'Consulta las entregas completas, la competencia de cotizaciones y los compromisos vencidos.',
+      elemento: <DashboardAbastecimiento />,
     },
   ],
 };
