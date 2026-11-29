@@ -31,13 +31,13 @@ import java.util.stream.Collectors;
 public class RegistroFacturaService {
 
     private static final ZoneId ZONA = ZoneId.of("America/La_Paz");
-    private static final BigDecimal MAXIMO_MONTO = new BigDecimal("9999999999999999.99");
     private static final String INDICE_NUMERO_FACTURA =
             "ux_factura_proveedor_numero_normalizado";
 
     private final ReferenciasFacturaClient referencias;
     private final FacturaProveedorRepository facturas;
     private final DetalleFacturaRepository detalles;
+    private final ImportesFacturaService importes;
 
     @Transactional
     public RegistrarFacturaResponse registrar(RegistrarFacturaRequest datos) {
@@ -84,19 +84,9 @@ public class RegistroFacturaService {
                 throw invalida("La línea " + linea.idDetalleOrden() + " aparece más de una vez.");
             }
 
-            BigDecimal descuento = linea.descuento() == null ? BigDecimal.ZERO : linea.descuento();
-            BigDecimal impuesto = linea.impuestoAdicional() == null
-                    ? BigDecimal.ZERO : linea.impuestoAdicional();
-            BigDecimal bruto = linea.precioUnitario().multiply(BigDecimal.valueOf(linea.cantidad()));
-            if (descuento.compareTo(bruto) > 0) {
-                throw invalida("El descuento de la línea " + linea.idDetalleOrden() + " supera su importe.");
-            }
-
-            BigDecimal subtotal = bruto.subtract(descuento);
-            total = total.add(subtotal).add(impuesto);
-            if (total.compareTo(MAXIMO_MONTO) > 0) {
-                throw invalida("El total supera el importe máximo admitido.");
-            }
+            var calculada = importes.calcularLinea(linea);
+            total = total.add(calculada.total());
+            importes.validarLimiteTotal(total);
 
             var detalle = new DetalleFactura();
             detalle.setFactura(factura);
@@ -104,9 +94,9 @@ public class RegistroFacturaService {
             detalle.setIdProducto(lineaOrden.productoId());
             detalle.setCantidad(linea.cantidad());
             detalle.setPrecio(linea.precioUnitario());
-            detalle.setDescuento(descuento);
-            detalle.setImpuestoAdicional(impuesto);
-            detalle.setSubtotal(subtotal);
+            detalle.setDescuento(calculada.descuento());
+            detalle.setImpuestoAdicional(calculada.impuesto());
+            detalle.setSubtotal(calculada.subtotal());
             lineasFactura.add(detalle);
         }
 
