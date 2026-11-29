@@ -15,5 +15,12 @@ spring:
         format_sql: true
         dialect: org.hibernate.dialect.PostgreSQLDialect
 
+  gcp:
+    pubsub:
+      project-id: project-a96e5fe1-5ba6-4698-a85
+      topic-facturacion: ${GCP_TOPIC_FACTURACION:ucb-sis323-sub-f}
+      credentials-path: ${GCP_CREDENTIALS_PATH:gcp-credentials.json}
+      credentials-json: ${GCP_CREDENTIALS_JSON:}
+
 server:
   port: 8085

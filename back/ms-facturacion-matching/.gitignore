@@ -34,3 +34,4 @@ build/
 
 # Credenciales GCP
 *.json
+gcp-credentials.json
