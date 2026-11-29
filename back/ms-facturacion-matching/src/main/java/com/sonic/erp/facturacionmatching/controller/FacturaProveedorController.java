@@ -14,6 +14,12 @@ import org.springframework.web.bind.annotation.RestController;
 import com.sonic.erp.facturacionmatching.dto.request.ValidarImportesFacturaRequest;
 import com.sonic.erp.facturacionmatching.dto.response.ValidacionImportesFacturaResponse;
 import com.sonic.erp.facturacionmatching.service.ImportesFacturaService;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.sonic.erp.facturacionmatching.dto.request.EditarFacturaRequest;
+import com.sonic.erp.facturacionmatching.service.EdicionFacturaService;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PutMapping;
 
 @RestController
 @RequestMapping("/api/facturas")
@@ -22,6 +28,7 @@ public class FacturaProveedorController {
 
     private final RegistroFacturaService registro;
     private final ImportesFacturaService importes;
+    private final EdicionFacturaService edicion;
 
     @PostMapping
     public ResponseEntity<RegistrarFacturaResponse> registrar(
@@ -35,5 +42,21 @@ public class FacturaProveedorController {
             @Valid @RequestBody ValidarImportesFacturaRequest datos
     ) {
         return importes.validar(datos);
+    }
+
+    @PutMapping("/{idFactura}")
+    public JsonNode editar(
+            @PathVariable Long idFactura,
+            @Valid @RequestBody EditarFacturaRequest datos
+    ) {
+        return edicion.editar(idFactura, datos);
+    }
+
+    @GetMapping("/{idFactura}/versiones/{version}")
+    public JsonNode consultarVersion(
+            @PathVariable Long idFactura,
+            @PathVariable Integer version
+    ) {
+        return edicion.consultarVersion(idFactura, version);
     }
 }
