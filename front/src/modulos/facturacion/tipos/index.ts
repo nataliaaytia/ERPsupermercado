@@ -1,5 +1,6 @@
 export type EstadoFactura =
   | 'Borrador'
+  | 'Devuelta para corrección'
   | 'Registrada'
   | 'Validada'
   | 'Con inconsistencias'
@@ -53,6 +54,8 @@ export interface Factura {
   // Opcionales para mantener compatibilidad con las facturas locales anteriores.
   moneda?: 'BOB';
   version?: number;
+  fechaVersion?: string;
+  historialVersiones?: VersionFactura[];
   detalles: DetalleFactura[];
   subtotalBruto?: number;
   descuentoTotal?: number;
@@ -64,6 +67,9 @@ export interface Factura {
   fechaVencimiento?: string;
   fechaEnvioPagos?: string;
 }
+
+/** Copia de una versión anterior, sin historial anidado. */
+export type VersionFactura = Omit<Factura, 'historialVersiones'>;
 
 export interface DatosRegistroFactura {
   numeroFactura: string;

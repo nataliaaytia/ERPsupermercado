@@ -1,17 +1,18 @@
 import { catalogos } from '../../../config/catalogos';
 import { formatearFecha } from '../../../utilidades/fechas';
 import { moneda, redondear } from '../../../utilidades/formato';
-import type { validarImportesFactura } from '../servicios/importesFactura';
+import { validarImportesFactura } from '../servicios/importesFactura';
 import type { Factura } from '../tipos';
 
 interface Props {
   factura: Factura;
   numeroOrden?: string;
   importes: ReturnType<typeof validarImportesFactura>;
+  titulo?: string;
 }
 
 /** Consulta de los datos registrados, independiente de la comparación con matching. */
-export default function DetalleFactura({ factura, numeroOrden, importes }: Props) {
+export default function DetalleFactura({ factura, numeroOrden, importes, titulo = 'Ver detalle de factura' }: Props) {
   const condicion = catalogos.condicionesPagoFactura.find(
     (item) => item.codigo === factura.condicionPago,
   );
@@ -19,7 +20,7 @@ export default function DetalleFactura({ factura, numeroOrden, importes }: Props
 
   return (
     <details className="factura-registro__comparacion">
-      <summary>Ver detalle de factura</summary>
+      <summary>{titulo}</summary>
       <div className="factura-registro">
         <section className="factura-registro__seccion">
           <h3>Datos del documento</h3>
@@ -30,6 +31,7 @@ export default function DetalleFactura({ factura, numeroOrden, importes }: Props
             <div><dt>Versión registrada</dt><dd>{version}</dd></div>
             <div><dt>Fecha de emisión</dt><dd>{formatearFecha(factura.fechaEmision)}</dd></div>
             <div><dt>Fecha de registro</dt><dd>{formatearFecha(factura.fechaRegistro)}</dd></div>
+            {factura.fechaVersion && <div><dt>Fecha de versión</dt><dd>{formatearFecha(factura.fechaVersion)}</dd></div>}
             <div><dt>Condición de pago</dt><dd>{condicion?.nombre ?? factura.condicionPago}</dd></div>
             <div><dt>Vencimiento</dt><dd>{factura.fechaVencimiento ? formatearFecha(factura.fechaVencimiento) : '—'}</dd></div>
             <div><dt>Moneda</dt><dd>{factura.moneda ?? 'BOB'} · Bolivianos</dd></div>
@@ -90,6 +92,16 @@ export default function DetalleFactura({ factura, numeroOrden, importes }: Props
           </dl>
           <p className="texto-secundario">{importes.conforme ? 'Importes internos conformes.' : 'Importes internos pendientes de revisión.'}</p>
         </section>
+        {Boolean(factura.historialVersiones?.length) && (
+          <section className="factura-registro__seccion">
+            <h3>Historial de versiones</h3>
+            {[...(factura.historialVersiones ?? [])].reverse().map((anterior) => (
+              <DetalleFactura key={anterior.version ?? 1} factura={anterior} numeroOrden={numeroOrden}
+                importes={validarImportesFactura(anterior.detalles, anterior.totalDeclarado, anterior)}
+                titulo={`Versión ${anterior.version ?? 1} · ${formatearFecha(anterior.fechaVersion ?? anterior.fechaRegistro)} · ${moneda(anterior.total)}`} />
+            ))}
+          </section>
+        )}
       </div>
     </details>
   );
