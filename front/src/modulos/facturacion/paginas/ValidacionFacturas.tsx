@@ -8,6 +8,9 @@ import { conciliarConRecepciones } from '../servicios/conciliacionRecepciones';
 import ConciliacionRecepciones from '../componentes/ConciliacionRecepciones';
 import { analizarDiferenciasPrecio } from '../servicios/diferenciasPrecio';
 import DiferenciasPrecio from '../componentes/DiferenciasPrecio';
+import DetalleFactura from '../componentes/DetalleFactura';
+import { validarImportesFactura } from '../servicios/importesFactura';
+import './RegistrarFactura.css';
 import type { EstadoFactura, Factura } from '../tipos';
 
 const CLASE_ESTADO: Record<EstadoFactura, string> = {
@@ -103,6 +106,7 @@ export default function ValidacionFacturas() {
     <div className="lista-facturas">
       <p className="texto-secundario">Almacenamiento local: las facturas se conservan en este navegador.</p>
       {ordenadas.map((factura) => {
+        const importes = validarImportesFactura(factura.detalles, factura.totalDeclarado, factura);
         const abierta = idAbierta === factura.idFactura;
         const orden = ordenes.find((item) => item.idOrden === factura.idOrden);
         return (
@@ -126,6 +130,16 @@ export default function ValidacionFacturas() {
             {factura.estado === 'Borrador' && (
               <p className="texto-secundario">Borrador guardado. Todavía no se ha remitido a matching.</p>
             )}
+            {factura.estado === 'Borrador' && (
+              <section className={`factura-registro__validacion ${importes.conforme ? 'factura-registro__validacion--ok' : 'factura-registro__validacion--error'}`} aria-label="Validación de importes internos">
+                <strong>{importes.conforme ? 'Importes conformes' : 'Importes pendientes de corrección'}</strong>
+                <span>Total recalculado: {moneda(importes.total)} · Impuestos adicionales: {moneda(importes.impuestos)}</span>
+                {importes.diferencia !== null && <span>Diferencia declarada − calculada: {moneda(importes.diferencia)}</span>}
+                {!importes.conforme && <ul>{importes.errores.map((mensaje, i) => <li key={i}>{mensaje}</li>)}</ul>}
+                <small>{importes.conforme ? 'Validación aritmética correcta; matching pendiente.' : 'No está lista para remitir a matching.'}</small>
+              </section>
+            )}
+            <DetalleFactura factura={factura} numeroOrden={orden?.numero} importes={importes} />
             <div className="acciones">
               {(factura.estado === 'Registrada' || factura.estado === 'Con inconsistencias') && (
                 <button type="button" onClick={() => ejecutar(() => validarFactura(factura.idFactura))}>
