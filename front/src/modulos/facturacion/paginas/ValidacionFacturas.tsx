@@ -10,7 +10,9 @@ import { analizarDiferenciasPrecio } from '../servicios/diferenciasPrecio';
 import DiferenciasPrecio from '../componentes/DiferenciasPrecio';
 import DetalleFactura from '../componentes/DetalleFactura';
 import { validarImportesFactura } from '../servicios/importesFactura';
+import { buscarFacturas, FILTROS_INICIALES, paginarFacturas, type FiltrosFacturas } from '../servicios/busquedaFacturas';
 import './RegistrarFactura.css';
+import '../facturacion.css';
 import type { EstadoFactura, Factura } from '../tipos';
 
 const CLASE_ESTADO: Record<EstadoFactura, string> = {
@@ -98,14 +100,59 @@ export default function ValidacionFacturas() {
   const { facturas, ordenes } = compras;
   const [idAbierta, setIdAbierta] = useState<number | null>(null);
 
+  const [filtros, setFiltros] = useState<FiltrosFacturas>(FILTROS_INICIALES);
+  const [paginaSolicitada, setPaginaSolicitada] = useState(1);
+  const resultados = paginarFacturas(buscarFacturas(facturas, filtros), paginaSolicitada);
+  const estados = Object.keys(CLASE_ESTADO) as EstadoFactura[];
+
+  function cambiarFiltros(nuevos: FiltrosFacturas) {
+    setFiltros(nuevos);
+    setPaginaSolicitada(1);
+    setIdAbierta(null);
+  }
+
+  function cambiarPagina(pagina: number) {
+    setPaginaSolicitada(pagina);
+    setIdAbierta(null);
+  }
+
   if (facturas.length === 0) {
     return <p className="estado-vacio">Todavía no hay facturas registradas.</p>;
   }
-  const ordenadas = [...facturas].sort((a, b) => b.idFactura - a.idFactura);
   return (
     <div className="lista-facturas">
       <p className="texto-secundario">Almacenamiento local: las facturas se conservan en este navegador.</p>
-      {ordenadas.map((factura) => {
+      <section className="tarjeta facturas-busqueda" aria-label="Buscar facturas">
+        <h2>Buscar facturas</h2>
+        <div className="facturas-busqueda__filtros">
+          <label className="campo">
+            <span>Proveedor</span>
+            <input type="search" value={filtros.proveedor} placeholder="Razón social o NIT"
+              onChange={(evento) => cambiarFiltros({ ...filtros, proveedor: evento.target.value })} />
+          </label>
+          <label className="campo">
+            <span>Número de factura</span>
+            <input type="search" value={filtros.numero} placeholder="Ej. 50"
+              onChange={(evento) => cambiarFiltros({ ...filtros, numero: evento.target.value })} />
+          </label>
+          <label className="campo">
+            <span>Estado</span>
+            <select value={filtros.estado}
+              onChange={(evento) => cambiarFiltros({ ...filtros, estado: evento.target.value as FiltrosFacturas['estado'] })}>
+              <option value="">Todos los estados</option>
+              {estados.map((estado) => <option key={estado} value={estado}>{estado}</option>)}
+            </select>
+          </label>
+          <button type="button" className="btn-secundario" onClick={() => cambiarFiltros(FILTROS_INICIALES)}>
+            Limpiar filtros
+          </button>
+        </div>
+        <p className="texto-secundario facturas-busqueda__resultados" role="status">
+          {resultados.total === 0 ? '0 facturas encontradas' : `${resultados.desde}–${resultados.hasta} de ${resultados.total} facturas`}
+        </p>
+      </section>
+      {resultados.total === 0 && <p className="estado-vacio">No hay facturas que coincidan con los filtros.</p>}
+      {resultados.elementos.map((factura) => {
         const importes = validarImportesFactura(factura.detalles, factura.totalDeclarado, factura);
         const abierta = idAbierta === factura.idFactura;
         const orden = ordenes.find((item) => item.idOrden === factura.idOrden);
@@ -164,6 +211,15 @@ export default function ValidacionFacturas() {
           </article>
         );
       })}
+      {resultados.total > 0 && (
+        <nav className="facturas-busqueda__paginacion" aria-label="Paginación de facturas">
+          <button type="button" className="btn-secundario" disabled={resultados.pagina === 1}
+            onClick={() => cambiarPagina(resultados.pagina - 1)}>Anterior</button>
+          <span className="texto-secundario">Página {resultados.pagina} de {resultados.paginas}</span>
+          <button type="button" className="btn-secundario" disabled={resultados.pagina === resultados.paginas}
+            onClick={() => cambiarPagina(resultados.pagina + 1)}>Siguiente</button>
+        </nav>
+      )}
     </div>
   );
 }
