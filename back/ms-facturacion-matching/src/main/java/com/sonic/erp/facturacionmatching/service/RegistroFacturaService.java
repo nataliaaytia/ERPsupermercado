@@ -13,6 +13,9 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.sonic.erp.facturacionmatching.exception.FacturaDuplicadaException;
+import org.hibernate.exception.ConstraintViolationException;
+import org.springframework.dao.DataIntegrityViolationException;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -29,6 +32,8 @@ public class RegistroFacturaService {
 
     private static final ZoneId ZONA = ZoneId.of("America/La_Paz");
     private static final BigDecimal MAXIMO_MONTO = new BigDecimal("9999999999999999.99");
+    private static final String INDICE_NUMERO_FACTURA =
+            "ux_factura_proveedor_numero_normalizado";
 
     private final ReferenciasFacturaClient referencias;
     private final FacturaProveedorRepository facturas;
@@ -110,7 +115,19 @@ public class RegistroFacturaService {
         factura.setRazonSocialProveedor(proveedor.razonSocial());
         factura.setMontoTotal(total);
 
-        facturas.save(factura);
+        try {
+            facturas.saveAndFlush(factura);
+        } catch (DataIntegrityViolationException ex) {
+            for (Throwable causa = ex; causa != null; causa = causa.getCause()) {
+                if (causa instanceof ConstraintViolationException violacion
+                        && "23505".equals(violacion.getSQLState())) {
+                    throw new FacturaDuplicadaException(
+                            factura.getIdProveedor(), factura.getNumero(), ex);
+                }
+            }
+            throw ex;
+        }
+
         detalles.saveAll(lineasFactura);
 
         return new RegistrarFacturaResponse(

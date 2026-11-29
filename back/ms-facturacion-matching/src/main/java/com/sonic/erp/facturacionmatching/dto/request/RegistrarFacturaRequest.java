@@ -24,6 +24,12 @@ public record RegistrarFacturaRequest(
         @PositiveOrZero @Digits(integer = 16, fraction = 2) BigDecimal totalDeclarado,
         @NotEmpty List<@NotNull @Valid Linea> detalles
 ) {
+    public RegistrarFacturaRequest {
+        if (numeroFactura != null) {
+            numeroFactura = numeroFactura.strip();
+        }
+    }
+
     public record Linea(
             @NotNull @Positive Long idDetalleOrden,
             @NotNull @Positive Integer cantidad,

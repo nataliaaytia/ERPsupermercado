@@ -17,6 +17,17 @@ public interface FacturaProveedorRepository extends JpaRepository<FacturaProveed
     @Query("SELECT f FROM FacturaProveedor f WHERE f.idFactura = :id")
     Optional<FacturaProveedor> findByIdForUpdate(@Param("id") Long id);
 
+    @Query(value = """
+            SELECT f.*
+            FROM factura_proveedor f
+            WHERE f.id_proveedor = :idProveedor
+              AND UPPER(BTRIM(f.numero)) = UPPER(BTRIM(:numero))
+            """, nativeQuery = true)
+    Optional<FacturaProveedor> buscarPorProveedorYNumeroNormalizado(
+            @Param("idProveedor") Long idProveedor,
+            @Param("numero") String numero
+    );
+
     @Query("""
             SELECT f FROM FacturaProveedor f
             WHERE UPPER(f.estado) NOT IN ('ANULADA', 'SALDADA')
