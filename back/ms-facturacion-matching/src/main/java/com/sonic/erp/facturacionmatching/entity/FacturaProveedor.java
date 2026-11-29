@@ -44,6 +44,9 @@ public class FacturaProveedor {
     private BigDecimal montoTotal;
 
     @Column(precision = 18, scale = 2)
+    private BigDecimal montoDeclarado;
+
+    @Column(precision = 18, scale = 2)
     private BigDecimal saldoPendiente;
 
     private String estado;
