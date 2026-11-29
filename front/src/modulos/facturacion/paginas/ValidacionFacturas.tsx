@@ -23,7 +23,12 @@ import ConciliacionRecepciones from '../componentes/ConciliacionRecepciones';
 import { analizarDiferenciasPrecio } from '../servicios/diferenciasPrecio';
 import DiferenciasPrecio from '../componentes/DiferenciasPrecio';
 
+import { analizarDiferenciasProducto } from '../servicios/diferenciasProductoCantidad';
+import DiferenciasProductoCantidad from '../componentes/DiferenciasProductoCantidad';
+
 import DetalleFactura from '../componentes/DetalleFactura';
+import HistorialMatching from '../componentes/HistorialMatching';
+import { estadoReevaluacion, historialDe } from '../servicios/historialMatching';
 import { validarImportesFactura } from '../servicios/importesFactura';
 
 import {
@@ -177,6 +182,26 @@ function DiferenciasPrecioFactura({
 
   return resultado
     ? <DiferenciasPrecio resultado={resultado} />
+    : null;
+}
+
+/** SCRUM-675: productos ajenos, cantidades no aceptadas y excedentes. */
+function DiferenciasProductoFactura({
+  compras,
+  factura,
+}: {
+  compras: ReturnType<typeof useCompras>;
+  factura: Factura;
+}) {
+  const resultado = analizarDiferenciasProducto(
+    compras,
+    factura.idOrden,
+    factura.detalles,
+    factura.idFactura,
+  );
+
+  return resultado
+    ? <DiferenciasProductoCantidad resultado={resultado} />
     : null;
 }
 
@@ -346,6 +371,10 @@ export default function ValidacionFacturas() {
         const orden = ordenes.find(
           (item) => item.idOrden === factura.idOrden,
         );
+
+        // SCRUM-678: si ya se evaluó, se ofrece repetir cuando hubo una corrección o cambió una recepción.
+        const reevaluacion = estadoReevaluacion(compras, factura);
+        const historialMatching = historialDe(factura);
 
         return (
           <article
@@ -522,7 +551,20 @@ export default function ValidacionFacturas() {
                 </button>
               )}
 
-              {(factura.estado === 'Registrada' ||
+              {reevaluacion.evaluable && !reevaluacion.primera && (
+                <button
+                  type="button"
+                  disabled={!reevaluacion.motivo}
+                  onClick={() =>
+                    ejecutar(() => validarFactura(factura.idFactura))
+                  }
+                >
+                  Repetir matching
+                </button>
+              )}
+
+              {reevaluacion.primera &&
+                (factura.estado === 'Registrada' ||
                 factura.estado === 'Con inconsistencias') && (
                 <button
                   type="button"
@@ -623,12 +665,41 @@ export default function ValidacionFacturas() {
                 </section>
               )}
 
+            {reevaluacion.evaluable && !reevaluacion.primera && (
+              <p
+                className={
+                  reevaluacion.motivo
+                    ? 'alerta alerta--advertencia'
+                    : 'texto-secundario'
+                }
+                role="status"
+              >
+                {reevaluacion.motivo
+                  ? `${reevaluacion.motivo}: el último resultado (intento ${reevaluacion.ultima?.intento}, versión ${reevaluacion.ultima?.version}) ya no está al día. Repite el matching para registrar uno nuevo.`
+                  : `Resultado vigente: intento ${reevaluacion.ultima?.intento}, versión ${reevaluacion.ultima?.version}. Sin cambios desde entonces.`}
+              </p>
+            )}
+
             {abierta && (
               <DetalleMatching factura={factura} />
             )}
 
             {abierta && (
+              <HistorialMatching
+                historial={historialMatching}
+                versionActual={factura.version ?? 1}
+              />
+            )}
+
+            {abierta && (
               <ConciliacionFactura
+                compras={compras}
+                factura={factura}
+              />
+            )}
+
+            {abierta && (
+              <DiferenciasProductoFactura
                 compras={compras}
                 factura={factura}
               />

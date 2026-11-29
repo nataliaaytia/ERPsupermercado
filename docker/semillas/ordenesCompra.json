@@ -14,30 +14,331 @@
     },
     "detalles": [
       {
-        "idDetalle": 1, "producto": { "idProducto": 4, "descripcion": "Leche entera UHT 1 L" },
-        "cantidad": 300, "precio": 7.5, "subtotal": 2092.5,
+        "idDetalle": 1,
+        "producto": {
+          "idProducto": 4,
+          "descripcion": "Leche entera UHT 1 L"
+        },
+        "cantidad": 300,
+        "precio": 7.5,
+        "subtotal": 2092.5,
         "compromisos": [
-          { "idCompromiso": 1, "fechaEntrega": "2026-11-22", "cantidad": 300, "estado": "Pendiente", "observacion": "Entrega única" }
+          {
+            "idCompromiso": 1,
+            "fechaEntrega": "2026-11-22",
+            "cantidad": 300,
+            "estado": "Pendiente",
+            "observacion": "Entrega única"
+          }
         ]
       },
       {
-        "idDetalle": 2, "producto": { "idProducto": 5, "descripcion": "Yogurt bebible frutilla 1 L" },
-        "cantidad": 120, "precio": 11.0, "subtotal": 1227.6,
+        "idDetalle": 2,
+        "producto": {
+          "idProducto": 5,
+          "descripcion": "Yogurt bebible frutilla 1 L"
+        },
+        "cantidad": 120,
+        "precio": 11.0,
+        "subtotal": 1227.6,
         "compromisos": [
-          { "idCompromiso": 1, "fechaEntrega": "2026-11-19", "cantidad": 120, "estado": "Pendiente", "observacion": "Entrega única" }
+          {
+            "idCompromiso": 1,
+            "fechaEntrega": "2026-11-19",
+            "cantidad": 120,
+            "estado": "Pendiente",
+            "observacion": "Entrega única"
+          }
         ]
       }
     ],
     "historialEstados": [
-      { "estadoAnterior": "", "estadoNuevo": "Borrador", "usuario": "Comprador", "fecha": "2026-11-13T09:10:00", "observacion": "Orden creada desde la oferta adjudicada." },
-      { "estadoAnterior": "Borrador", "estadoNuevo": "Pendiente de aprobación", "usuario": "Comprador", "fecha": "2026-11-13T09:30:00", "observacion": "Se solicitó la aprobación." },
-      { "estadoAnterior": "Pendiente de aprobación", "estadoNuevo": "Aprobada", "usuario": "Jefe de compras", "fecha": "2026-11-13T11:00:00", "observacion": "Monto dentro del rango autorizado." },
-      { "estadoAnterior": "Aprobada", "estadoNuevo": "Enviada", "usuario": "Comprador", "fecha": "2026-11-13T11:20:00", "observacion": "Enviada por correo electrónico." },
-      { "estadoAnterior": "Enviada", "estadoNuevo": "Confirmada", "usuario": "Comprador", "fecha": "2026-11-14T08:45:00", "observacion": "El proveedor aceptó la orden." }
+      {
+        "estadoAnterior": "",
+        "estadoNuevo": "Borrador",
+        "usuario": "Comprador",
+        "fecha": "2026-11-13T09:10:00",
+        "observacion": "Orden creada desde la oferta adjudicada."
+      },
+      {
+        "estadoAnterior": "Borrador",
+        "estadoNuevo": "Pendiente de aprobación",
+        "usuario": "Comprador",
+        "fecha": "2026-11-13T09:30:00",
+        "observacion": "Se solicitó la aprobación."
+      },
+      {
+        "estadoAnterior": "Pendiente de aprobación",
+        "estadoNuevo": "Aprobada",
+        "usuario": "Jefe de compras",
+        "fecha": "2026-11-13T11:00:00",
+        "observacion": "Monto dentro del rango autorizado."
+      },
+      {
+        "estadoAnterior": "Aprobada",
+        "estadoNuevo": "Enviada",
+        "usuario": "Comprador",
+        "fecha": "2026-11-13T11:20:00",
+        "observacion": "Enviada por correo electrónico."
+      },
+      {
+        "estadoAnterior": "Enviada",
+        "estadoNuevo": "Confirmada",
+        "usuario": "Comprador",
+        "fecha": "2026-11-14T08:45:00",
+        "observacion": "El proveedor aceptó la orden."
+      }
     ],
     "historialEnvios": [
-      { "idIntento": 1, "fecha": "2026-11-13T11:20:00", "proveedor": "Lácteos del Valle S.A.", "canal": "Correo electrónico", "estado": "Exitoso", "mensaje": "Orden enviada correctamente." }
+      {
+        "idIntento": 1,
+        "fecha": "2026-11-13T11:20:00",
+        "proveedor": "Lácteos del Valle S.A.",
+        "canal": "Correo electrónico",
+        "estado": "Exitoso",
+        "mensaje": "Orden enviada correctamente."
+      }
     ],
-    "respuestaProveedor": { "estado": "Confirmada", "referencia": "LDV-PED-8841", "fecha": "2026-11-14", "observacion": "Se confirma la entrega según compromisos." }
+    "respuestaProveedor": {
+      "estado": "Confirmada",
+      "referencia": "LDV-PED-8841",
+      "fecha": "2026-11-14",
+      "observacion": "Se confirma la entrega según compromisos."
+    }
+  },
+  {
+    "idOrden": 2,
+    "idOfertaOrigen": 6,
+    "numero": "OC-0002",
+    "fecha": "2026-11-10",
+    "estado": "Confirmada",
+    "total": 3540.0,
+    "observacion": "Orden generada desde la oferta adjudicada a Distribuidora Andina S.R.L.",
+    "condicionesLogisticas": {
+      "destino": "Almacén central - Av. Buenos Aires #500",
+      "horario": "Lunes a sábado, 06:00 a 08:00",
+      "responsableEntrega": "Carlos Mamani"
+    },
+    "detalles": [
+      {
+        "idDetalle": 1,
+        "producto": {
+          "idProducto": 3,
+          "descripcion": "Azúcar blanca 1 kg"
+        },
+        "cantidad": 300,
+        "precio": 7.2,
+        "subtotal": 2160.0,
+        "compromisos": [
+          {
+            "idCompromiso": 1,
+            "fechaEntrega": "2026-11-17",
+            "cantidad": 150,
+            "estado": "Pendiente",
+            "observacion": "Entrega 1 de 2"
+          },
+          {
+            "idCompromiso": 2,
+            "fechaEntrega": "2026-11-24",
+            "cantidad": 150,
+            "estado": "Pendiente",
+            "observacion": "Entrega 2 de 2"
+          }
+        ]
+      },
+      {
+        "idDetalle": 2,
+        "producto": {
+          "idProducto": 9,
+          "descripcion": "Harina de trigo 1 kg"
+        },
+        "cantidad": 200,
+        "precio": 6.9,
+        "subtotal": 1380.0,
+        "compromisos": [
+          {
+            "idCompromiso": 1,
+            "fechaEntrega": "2026-11-17",
+            "cantidad": 100,
+            "estado": "Pendiente",
+            "observacion": "Entrega 1 de 2"
+          },
+          {
+            "idCompromiso": 2,
+            "fechaEntrega": "2026-11-24",
+            "cantidad": 100,
+            "estado": "Pendiente",
+            "observacion": "Entrega 2 de 2"
+          }
+        ]
+      }
+    ],
+    "historialEstados": [
+      {
+        "estadoAnterior": "",
+        "estadoNuevo": "Borrador",
+        "usuario": "Comprador",
+        "fecha": "2026-11-10T09:00:00",
+        "observacion": "Orden creada desde la oferta adjudicada."
+      },
+      {
+        "estadoAnterior": "Borrador",
+        "estadoNuevo": "Pendiente de aprobación",
+        "usuario": "Comprador",
+        "fecha": "2026-11-10T09:20:00",
+        "observacion": "Se solicitó la aprobación."
+      },
+      {
+        "estadoAnterior": "Pendiente de aprobación",
+        "estadoNuevo": "Aprobada",
+        "usuario": "Jefe de compras",
+        "fecha": "2026-11-10T10:30:00",
+        "observacion": "Monto dentro del rango autorizado."
+      },
+      {
+        "estadoAnterior": "Aprobada",
+        "estadoNuevo": "Enviada",
+        "usuario": "Comprador",
+        "fecha": "2026-11-10T11:00:00",
+        "observacion": "Enviada por correo electrónico."
+      },
+      {
+        "estadoAnterior": "Enviada",
+        "estadoNuevo": "Confirmada",
+        "usuario": "Comprador",
+        "fecha": "2026-11-10T16:00:00",
+        "observacion": "Distribuidora Andina S.R.L. aceptó la orden."
+      }
+    ],
+    "historialEnvios": [
+      {
+        "idIntento": 1,
+        "fecha": "2026-11-10T11:00:00",
+        "proveedor": "Distribuidora Andina S.R.L.",
+        "canal": "Correo electrónico",
+        "estado": "Exitoso",
+        "mensaje": "Orden enviada correctamente."
+      }
+    ],
+    "respuestaProveedor": {
+      "estado": "Confirmada",
+      "referencia": "DA-PED-3120",
+      "fecha": "2026-11-10",
+      "observacion": "Se confirma la entrega en dos partes."
+    }
+  },
+  {
+    "idOrden": 3,
+    "idOfertaOrigen": 8,
+    "numero": "OC-0003",
+    "fecha": "2026-11-11",
+    "estado": "Confirmada",
+    "total": 3535.0,
+    "observacion": "Orden generada desde la oferta adjudicada a Higiene Total Bolivia S.A.",
+    "condicionesLogisticas": {
+      "destino": "Almacén central - Av. Buenos Aires #500",
+      "horario": "Lunes a sábado, 06:00 a 08:00",
+      "responsableEntrega": "Carlos Mamani"
+    },
+    "detalles": [
+      {
+        "idDetalle": 1,
+        "producto": {
+          "idProducto": 6,
+          "descripcion": "Detergente en polvo 1 kg"
+        },
+        "cantidad": 100,
+        "precio": 16.0,
+        "subtotal": 1600.0,
+        "compromisos": [
+          {
+            "idCompromiso": 1,
+            "fechaEntrega": "2026-11-18",
+            "cantidad": 100,
+            "estado": "Pendiente",
+            "observacion": "Entrega 1 de 1"
+          }
+        ]
+      },
+      {
+        "idDetalle": 2,
+        "producto": {
+          "idProducto": 7,
+          "descripcion": "Papel higiénico pack x4"
+        },
+        "cantidad": 150,
+        "precio": 12.9,
+        "subtotal": 1935.0,
+        "compromisos": [
+          {
+            "idCompromiso": 1,
+            "fechaEntrega": "2026-11-18",
+            "cantidad": 80,
+            "estado": "Pendiente",
+            "observacion": "Entrega 1 de 2"
+          },
+          {
+            "idCompromiso": 2,
+            "fechaEntrega": "2026-11-20",
+            "cantidad": 70,
+            "estado": "Pendiente",
+            "observacion": "Entrega 2 de 2"
+          }
+        ]
+      }
+    ],
+    "historialEstados": [
+      {
+        "estadoAnterior": "",
+        "estadoNuevo": "Borrador",
+        "usuario": "Comprador",
+        "fecha": "2026-11-11T09:00:00",
+        "observacion": "Orden creada desde la oferta adjudicada."
+      },
+      {
+        "estadoAnterior": "Borrador",
+        "estadoNuevo": "Pendiente de aprobación",
+        "usuario": "Comprador",
+        "fecha": "2026-11-11T09:20:00",
+        "observacion": "Se solicitó la aprobación."
+      },
+      {
+        "estadoAnterior": "Pendiente de aprobación",
+        "estadoNuevo": "Aprobada",
+        "usuario": "Jefe de compras",
+        "fecha": "2026-11-11T10:30:00",
+        "observacion": "Monto dentro del rango autorizado."
+      },
+      {
+        "estadoAnterior": "Aprobada",
+        "estadoNuevo": "Enviada",
+        "usuario": "Comprador",
+        "fecha": "2026-11-11T11:00:00",
+        "observacion": "Enviada por correo electrónico."
+      },
+      {
+        "estadoAnterior": "Enviada",
+        "estadoNuevo": "Confirmada",
+        "usuario": "Comprador",
+        "fecha": "2026-11-11T16:00:00",
+        "observacion": "Higiene Total Bolivia S.A. aceptó la orden."
+      }
+    ],
+    "historialEnvios": [
+      {
+        "idIntento": 1,
+        "fecha": "2026-11-11T11:00:00",
+        "proveedor": "Higiene Total Bolivia S.A.",
+        "canal": "Correo electrónico",
+        "estado": "Exitoso",
+        "mensaje": "Orden enviada correctamente."
+      }
+    ],
+    "respuestaProveedor": {
+      "estado": "Confirmada",
+      "referencia": "HT-OC-0457",
+      "fecha": "2026-11-11",
+      "observacion": "Se confirman las entregas."
+    }
   }
 ]
