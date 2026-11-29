@@ -1,9 +1,10 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useCompras } from '../../../estado/useCompras';
 import { notificarMensaje } from '../../../estado/almacenCompras';
 import { formatearFecha } from '../../../utilidades/fechas';
 import { moneda } from '../../../utilidades/formato';
-import { enviarAPagos, precioNetoFacturado, rechazarFactura, validarFactura } from '../servicios/facturas';
+import { enviarAPagos, esFacturaEditable, precioNetoFacturado, rechazarFactura, validarFactura } from '../servicios/facturas';
 import { conciliarConRecepciones } from '../servicios/conciliacionRecepciones';
 import ConciliacionRecepciones from '../componentes/ConciliacionRecepciones';
 import { analizarDiferenciasPrecio } from '../servicios/diferenciasPrecio';
@@ -17,6 +18,7 @@ import type { EstadoFactura, Factura } from '../tipos';
 
 const CLASE_ESTADO: Record<EstadoFactura, string> = {
   Borrador: 'etiqueta etiqueta--info',
+  'Devuelta para corrección': 'etiqueta etiqueta--error',
   Registrada: 'etiqueta etiqueta--info',
   Validada: 'etiqueta etiqueta--exito',
   'Con inconsistencias': 'etiqueta etiqueta--error',
@@ -97,6 +99,7 @@ function DiferenciasPrecioFactura({ compras, factura }: { compras: ReturnType<ty
 /** Validación de facturas con 3-way matching y envío a Gestión de Pagos. */
 export default function ValidacionFacturas() {
   const compras = useCompras();
+  const navegar = useNavigate();
   const { facturas, ordenes } = compras;
   const [idAbierta, setIdAbierta] = useState<number | null>(null);
 
@@ -177,7 +180,7 @@ export default function ValidacionFacturas() {
             {factura.estado === 'Borrador' && (
               <p className="texto-secundario">Borrador guardado. Todavía no se ha remitido a matching.</p>
             )}
-            {factura.estado === 'Borrador' && (
+            {esFacturaEditable(factura) && (
               <section className={`factura-registro__validacion ${importes.conforme ? 'factura-registro__validacion--ok' : 'factura-registro__validacion--error'}`} aria-label="Validación de importes internos">
                 <strong>{importes.conforme ? 'Importes conformes' : 'Importes pendientes de corrección'}</strong>
                 <span>Total recalculado: {moneda(importes.total)} · Impuestos adicionales: {moneda(importes.impuestos)}</span>
@@ -188,6 +191,11 @@ export default function ValidacionFacturas() {
             )}
             <DetalleFactura factura={factura} numeroOrden={orden?.numero} importes={importes} />
             <div className="acciones">
+              {esFacturaEditable(factura) && (
+                <button type="button" className="btn-secundario" onClick={() => navegar(`/facturacion/registrar?editar=${factura.idFactura}`)}>
+                  Corregir factura
+                </button>
+              )}
               {(factura.estado === 'Registrada' || factura.estado === 'Con inconsistencias') && (
                 <button type="button" onClick={() => ejecutar(() => validarFactura(factura.idFactura))}>
                   Validar (3 vías)

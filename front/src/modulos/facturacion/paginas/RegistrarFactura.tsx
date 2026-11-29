@@ -1,17 +1,18 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { AlertCircle } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useCompras } from '../../../estado/useCompras';
 import { catalogos } from '../../../config/catalogos';
 import { fechaHoy } from '../../../utilidades/fechas';
 import { moneda, redondear } from '../../../utilidades/formato';
 import type { OrdenCompra } from '../../ordenesCompra/tipos';
-import { buscarFacturaDuplicada, calcularImportesLinea, importeOrden, lineasFacturables, ordenesFacturables, proveedorDeOrden, registrarFactura, type LineaFacturable } from '../servicios/facturas';
+import { buscarFacturaDuplicada, calcularImportesLinea, corregirFactura, esFacturaEditable, importeOrden, lineasFacturables, ordenesFacturables, proveedorDeOrden, registrarFactura, type LineaFacturable } from '../servicios/facturas';
 import { conciliarConRecepciones } from '../servicios/conciliacionRecepciones';
 import ConciliacionRecepciones from '../componentes/ConciliacionRecepciones';
 import { analizarDiferenciasPrecio } from '../servicios/diferenciasPrecio';
 import DiferenciasPrecio from '../componentes/DiferenciasPrecio';
 import { validarImportesFactura } from '../servicios/importesFactura';
+import type { DatosRegistroFactura, Factura } from '../tipos';
 import './RegistrarFactura.css';
 
 interface LineaFormulario {
@@ -37,25 +38,37 @@ function valoresIniciales(linea: LineaFacturable, usarRecepcion: boolean): Linea
   };
 }
 
-function FormularioFactura({ orden }: { orden: OrdenCompra }) {
+function FormularioFactura({ orden, factura }: { orden: OrdenCompra; factura?: Factura }) {
   const compras = useCompras();
   const navegar = useNavigate();
-  const lineas = lineasFacturables(compras, orden);
+  const lineas = lineasFacturables(compras, orden, factura?.idFactura);
+  const [versionInicial] = useState(factura?.version ?? 1);
   const proveedor = proveedorDeOrden(compras, orden);
-  const [numeroFactura, setNumeroFactura] = useState('');
+  const [numeroFactura, setNumeroFactura] = useState(factura?.numeroFactura ?? '');
   const campoNumero = useRef<HTMLInputElement>(null);
   const modalDuplicado = useRef<HTMLDialogElement>(null);
-  const [totalDeclarado, setTotalDeclarado] = useState('');
-  const [fechaEmision, setFechaEmision] = useState(fechaHoy);
-  const [condicionPago, setCondicionPago] = useState<string>(catalogos.condicionesPagoFactura[0].codigo);
+  const [totalDeclarado, setTotalDeclarado] = useState(factura?.totalDeclarado === undefined ? '' : String(factura.totalDeclarado));
+  const [fechaEmision, setFechaEmision] = useState(factura?.fechaEmision ?? fechaHoy());
+  const [condicionPago, setCondicionPago] = useState<string>(factura?.condicionPago ?? catalogos.condicionesPagoFactura[0].codigo);
   const [error, setError] = useState('');
   const [valores, setValores] = useState<Record<number, LineaFormulario>>(() => {
     const usarRecepcion = lineas.some((linea) => linea.cantidadPorFacturar > 0);
-    return Object.fromEntries(lineas.map((linea) => [linea.idDetalleOrden, valoresIniciales(linea, usarRecepcion)]));
+    return Object.fromEntries(lineas.map((linea) => {
+      const inicial = valoresIniciales(linea, usarRecepcion);
+      if (!factura) return [linea.idDetalleOrden, inicial];
+      const detalle = factura.detalles.find((item) => item.idDetalleOrden === linea.idDetalleOrden);
+      return [linea.idDetalleOrden, detalle ? {
+        cantidad: String(detalle.cantidad),
+        precioUnitario: String(detalle.precioUnitario),
+        descuento: String(detalle.descuento ?? 0),
+        descuentoManual: true,
+        impuestoAdicional: String(detalle.impuestoAdicional ?? 0),
+      } : { ...inicial, cantidad: '', descuento: '0' }];
+    }));
   });
 
   const facturaDuplicada = proveedor
-    ? buscarFacturaDuplicada(compras, proveedor.idProveedor, numeroFactura)
+    ? buscarFacturaDuplicada(compras, proveedor.idProveedor, numeroFactura, factura?.idFactura)
     : undefined;
   const ordenOriginal = facturaDuplicada
     ? compras.ordenes.find((item) => item.idOrden === facturaDuplicada.idOrden)
@@ -97,6 +110,7 @@ function FormularioFactura({ orden }: { orden: OrdenCompra }) {
     compras,
     orden.idOrden,
     new Map(Object.entries(valores).map(([id, valor]) => [Number(id), Math.max(0, Number(valor.cantidad) || 0)])),
+    factura?.idFactura,
   );
   const excedeLoAceptado = conciliacion !== null && !conciliacion.conforme;
   const diferenciasPrecio = analizarDiferenciasPrecio(
@@ -129,7 +143,7 @@ function FormularioFactura({ orden }: { orden: OrdenCompra }) {
       return;
     }
     try {
-      registrarFactura({
+      const datos: DatosRegistroFactura = {
         numeroFactura,
         totalDeclarado,
         idOrden: orden.idOrden,
@@ -137,7 +151,9 @@ function FormularioFactura({ orden }: { orden: OrdenCompra }) {
         condicionPago,
         moneda: 'BOB',
         detalles: Object.entries(valores).map(([id, valor]) => ({ idDetalleOrden: Number(id), cantidad: valor.cantidad, precioUnitario: valor.precioUnitario, descuento: valor.descuento, impuestoAdicional: valor.impuestoAdicional })),
-      });
+      };
+      if (factura) corregirFactura(factura.idFactura, versionInicial, datos);
+      else registrarFactura(datos);
       navegar('/facturacion/validacion');
     } catch (fallo) {
       setError(fallo instanceof Error ? fallo.message : 'No se pudo guardar la factura.');
@@ -148,9 +164,9 @@ function FormularioFactura({ orden }: { orden: OrdenCompra }) {
     <form className="tarjeta factura-registro" onSubmit={guardar}>
       <header className="resumen">
         <h2>Factura de {proveedor?.razonSocial ?? 'proveedor'} · {orden.numero}</h2>
-        <span className="etiqueta etiqueta--info">Borrador · Versión 1</span>
+        <span className="etiqueta etiqueta--info">{factura ? `Corrección · Versión ${versionInicial} → ${versionInicial + 1}` : 'Borrador · Versión 1'}</span>
       </header>
-      <p className="texto-secundario">Almacenamiento local: los borradores se guardan en este navegador.</p>
+      <p className="texto-secundario">{factura ? 'Corrige los datos del documento. La versión anterior se conservará al guardar los cambios válidos.' : 'Almacenamiento local: los borradores se guardan en este navegador.'}</p>
       <div className="factura-registro__campos">
         <label className="campo">
           Número de factura
@@ -252,7 +268,7 @@ function FormularioFactura({ orden }: { orden: OrdenCompra }) {
             Total declarado en factura (Bs)
             <input type="number" min="0.01" step="0.01" placeholder="Ej. 697,50" value={totalDeclarado} onChange={(e) => setTotalDeclarado(e.target.value)} />
           </label>
-          <p className="texto-secundario">Copia el total del documento. Puedes dejarlo pendiente en el borrador.</p>
+          <p className="texto-secundario">{factura ? 'El total declarado debe coincidir con el calculado para guardar la corrección.' : 'Copia el total del documento. Puedes dejarlo pendiente en el borrador.'}</p>
           <div className={`factura-registro__validacion ${validacion.conforme ? 'factura-registro__validacion--ok' : 'factura-registro__validacion--error'}`} role="status">
             <strong>{validacion.conforme ? 'Importes conformes' : 'Importes pendientes de corrección'}</strong>
             {diferenciaDeclarada !== null && <span>Diferencia declarada − calculada: {moneda(diferenciaDeclarada)}</span>}
@@ -275,7 +291,8 @@ function FormularioFactura({ orden }: { orden: OrdenCompra }) {
           type={facturaDuplicada ? 'button' : 'submit'}
           disabled={!proveedor}
           onClick={facturaDuplicada ? mostrarDuplicado : undefined}
-        >Guardar borrador</button>
+        >{factura ? 'Guardar corrección' : 'Guardar borrador'}</button>
+        {factura && <button type="button" className="btn-secundario" onClick={() => navegar('/facturacion/validacion')}>Cancelar</button>}
       </div>
       <dialog
         ref={modalDuplicado}
@@ -319,8 +336,28 @@ function FormularioFactura({ orden }: { orden: OrdenCompra }) {
 export default function RegistrarFactura() {
   const compras = useCompras();
   const [idOrden, setIdOrden] = useState('');
+  const [parametros] = useSearchParams();
+  const navegar = useNavigate();
+  const idEdicion = parametros.get('editar');
   const disponibles = ordenesFacturables(compras);
   const orden = disponibles.find((item) => String(item.idOrden) === idOrden);
+
+  if (idEdicion !== null) {
+    const factura = compras.facturas.find((item) => String(item.idFactura) === idEdicion);
+    const ordenEdicion = factura && compras.ordenes.find((item) => item.idOrden === factura.idOrden);
+    const proveedor = ordenEdicion && proveedorDeOrden(compras, ordenEdicion);
+    if (!factura || !esFacturaEditable(factura) || !ordenEdicion || !proveedor || proveedor.idProveedor !== factura.idProveedor
+      || factura.detalles.some((linea) => !ordenEdicion.detalles.some((item) => item.idDetalle === linea.idDetalleOrden))) {
+      return <div className="tarjeta">
+        <p className="estado-vacio">La factura no está disponible para corrección o faltan sus referencias de compra.</p>
+        <div className="acciones"><button type="button" className="btn-secundario" onClick={() => navegar('/facturacion/validacion')}>Volver a facturas</button></div>
+      </div>;
+    }
+    return <>
+      <label className="campo">Orden de compra<input value={`${ordenEdicion.numero} · ${factura.razonSocialProveedor}`} readOnly /></label>
+      <FormularioFactura key={`edicion-${factura.idFactura}`} orden={ordenEdicion} factura={factura} />
+    </>;
+  }
 
   if (disponibles.length === 0) {
     return (

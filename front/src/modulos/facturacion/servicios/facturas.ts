@@ -67,9 +67,9 @@ function facturadasPorLinea(compras: EstadoCompartido, idOrden: number, excluirF
 }
 
 /** Líneas de una orden con cantidades recibidas y aceptadas pendientes de facturar. */
-export function lineasFacturables(compras: EstadoCompartido, orden: OrdenCompra): LineaFacturable[] {
+export function lineasFacturables(compras: EstadoCompartido, orden: OrdenCompra, excluirFactura?: number): LineaFacturable[] {
   const aceptadas = aceptadasPorLinea(compras, orden.idOrden);
-  const facturadas = facturadasPorLinea(compras, orden.idOrden);
+  const facturadas = facturadasPorLinea(compras, orden.idOrden, excluirFactura);
   return orden.detalles.map((detalle) => {
     const cantidadAceptada = aceptadas.get(detalle.idDetalle) ?? 0;
     const cantidadFacturada = facturadas.get(detalle.idDetalle) ?? 0;
@@ -117,34 +117,60 @@ export function buscarFacturaDuplicada(
   compras: Pick<EstadoCompartido, 'facturas'>,
   idProveedor: number,
   numeroFactura: string,
+  excluirFactura?: number,
 ): Factura | undefined {
   const numero = normalizarNumeroFactura(numeroFactura);
   if (!numero) return undefined;
   return compras.facturas.find((factura) =>
-    factura.idProveedor === idProveedor && normalizarNumeroFactura(factura.numeroFactura) === numero,
+    factura.idFactura !== excluirFactura && factura.idProveedor === idProveedor && normalizarNumeroFactura(factura.numeroFactura) === numero,
   );
 }
 
-function verificarFacturaDuplicada(compras: EstadoCompartido, idProveedor: number, numero: string): void {
-  const original = buscarFacturaDuplicada(compras, idProveedor, numero);
+function verificarFacturaDuplicada(compras: EstadoCompartido, idProveedor: number, numero: string, excluirFactura?: number): void {
+  const original = buscarFacturaDuplicada(compras, idProveedor, numero, excluirFactura);
   if (!original) return;
   const orden = compras.ordenes.find((item) => item.idOrden === original.idOrden);
   throw new Error(`La factura ${original.numeroFactura} de este proveedor ya fue registrada. Referencia #${original.idFactura} · ${orden?.numero ?? `Orden #${original.idOrden}`} · ${original.estado}.`);
 }
 
+export function esFacturaEditable(factura: Factura): boolean {
+  return factura.estado === 'Borrador' || factura.estado === 'Devuelta para corrección';
+}
+
 export function registrarFactura(datos: DatosRegistroFactura): Factura {
+  return guardarFactura(datos);
+}
+
+export function corregirFactura(idFactura: number, versionEsperada: number, datos: DatosRegistroFactura): Factura {
+  return guardarFactura(datos, { idFactura, versionEsperada });
+}
+
+function conservarVersion(factura: Factura) {
+  const { historialVersiones = [], ...versionAnterior } = factura;
+  return [...historialVersiones, { ...versionAnterior, version: factura.version ?? 1, detalles: factura.detalles.map((linea) => ({ ...linea })) }];
+}
+
+/** Comparte las reglas de captura entre el registro y la corrección. */
+function guardarFactura(datos: DatosRegistroFactura, edicion?: { idFactura: number; versionEsperada: number }): Factura {
   const compras = obtenerCompras();
-  const orden = ordenesFacturables(compras).find((item) => item.idOrden === datos.idOrden);
+  const anterior = edicion ? compras.facturas.find((item) => item.idFactura === edicion.idFactura) : undefined;
+  if (edicion) {
+    if (!anterior || !esFacturaEditable(anterior)) throw new Error('La factura no está disponible para corrección.');
+    if ((anterior.version ?? 1) !== edicion.versionEsperada) throw new Error('La factura cambió. Abre nuevamente su detalle.');
+    if (anterior.idOrden !== datos.idOrden) throw new Error('No se puede cambiar la orden de una factura registrada.');
+  }
+  const orden = (anterior ? compras.ordenes : ordenesFacturables(compras)).find((item) => item.idOrden === datos.idOrden);
   if (!orden) throw new Error('Selecciona una orden de compra confirmada o cerrada con saldo facturable.');
 
   const proveedor = proveedorDeOrden(compras, orden);
   if (!proveedor) throw new Error('No se encontró el proveedor de la orden.');
+  if (anterior && anterior.idProveedor !== proveedor.idProveedor) throw new Error('El proveedor de la orden cambió; no se puede corregir esta factura.');
 
   const numero = datos.numeroFactura.trim();
   if (!/^[A-Za-z0-9-]{1,20}$/.test(numero) || !/[A-Za-z0-9]/.test(numero)) {
     throw new Error('El número de factura debe tener entre 1 y 20 letras, números o guiones.');
   }
-  verificarFacturaDuplicada(compras, proveedor.idProveedor, numero);
+  verificarFacturaDuplicada(compras, proveedor.idProveedor, numero, anterior?.idFactura);
   if (!datos.fechaEmision || datos.fechaEmision > fechaHoy()) {
     throw new Error('La fecha de emisión es obligatoria y no puede ser posterior a hoy.');
   }
@@ -197,21 +223,38 @@ export function registrarFactura(datos: DatosRegistroFactura): Factura {
   if (detalles.length === 0) throw new Error('Ingresa al menos una línea facturada.');
 
   const importes = validarImportesFactura(detalles, totalDeclarado);
+  if (anterior && !importes.conforme) throw new Error(importes.errores.join(' '));
+
+  // Un guardado sin cambios no genera una versión artificial.
+  if (anterior && anterior.estado === 'Borrador') {
+    const normalizarLineas = (lineas: DetalleFactura[]) => [...lineas]
+      .sort((a, b) => a.idDetalleOrden - b.idDetalleOrden)
+      .map((linea) => [linea.idDetalleOrden, linea.cantidad, linea.precioUnitario, linea.descuento ?? 0, linea.impuestoAdicional ?? 0, linea.subtotal]);
+    const sinCambios = anterior.numeroFactura === numero
+      && anterior.fechaEmision === datos.fechaEmision
+      && anterior.condicionPago === datos.condicionPago
+      && anterior.totalDeclarado === totalDeclarado
+      && JSON.stringify(normalizarLineas(anterior.detalles)) === JSON.stringify(normalizarLineas(detalles));
+    if (sinCambios) throw new Error('No hay cambios para guardar.');
+  }
+  const historial = anterior ? conservarVersion(anterior) : undefined;
 
   // La conciliación se exige para la revisión, no para capturar un borrador.
   const factura: Factura = {
-    idFactura: siguienteId(compras.facturas.map((item) => item.idFactura)),
+    idFactura: anterior?.idFactura ?? siguienteId(compras.facturas.map((item) => item.idFactura)),
     numeroFactura: numero,
     totalDeclarado: totalDeclarado === undefined ? undefined : redondear(totalDeclarado),
     idOrden: orden.idOrden,
     idProveedor: proveedor.idProveedor,
-    razonSocialProveedor: proveedor.razonSocial,
-    nitProveedor: proveedor.nitRuc,
+    razonSocialProveedor: anterior?.razonSocialProveedor ?? proveedor.razonSocial,
+    nitProveedor: anterior?.nitProveedor ?? proveedor.nitRuc,
     fechaEmision: datos.fechaEmision,
-    fechaRegistro: fechaHoy(),
+    fechaRegistro: anterior?.fechaRegistro ?? fechaHoy(),
     condicionPago: datos.condicionPago,
     moneda: 'BOB',
-    version: 1,
+    version: anterior ? (anterior.version ?? 1) + 1 : 1,
+    fechaVersion: new Date().toISOString(),
+    historialVersiones: historial,
     detalles,
     subtotalBruto: importes.bruto,
     descuentoTotal: importes.descuentos,
@@ -222,11 +265,17 @@ export function registrarFactura(datos: DatosRegistroFactura): Factura {
   if (![factura.total, factura.subtotalBruto, factura.descuentoTotal, factura.impuestoTotal].every((valor) => valor !== undefined && Number.isSafeInteger(Math.round(valor * 100))) || factura.total <= 0) throw new Error('El total debe ser positivo y estar dentro del rango admitido.');
   actualizarCompras((actual) => {
     // Repite la comprobación al guardar, sin depender de la alerta visual.
-    verificarFacturaDuplicada(actual, proveedor.idProveedor, numero);
+    verificarFacturaDuplicada(actual, proveedor.idProveedor, numero, anterior?.idFactura);
+    if (edicion) {
+      const vigente = actual.facturas.find((item) => item.idFactura === edicion.idFactura);
+      if (!vigente || !esFacturaEditable(vigente) || (vigente.version ?? 1) !== edicion.versionEsperada) {
+        throw new Error('La factura cambió. Abre nuevamente su detalle.');
+      }
+    }
     return {
       ...actual,
-      facturas: [...actual.facturas, factura],
-      mensaje: `Factura ${factura.numeroFactura} guardada como borrador.`,
+      facturas: anterior ? actual.facturas.map((item) => item.idFactura === factura.idFactura ? factura : item) : [...actual.facturas, factura],
+      mensaje: anterior ? `Factura ${factura.numeroFactura} corregida. Versión ${factura.version}.` : `Factura ${factura.numeroFactura} guardada como borrador.`,
       tipoMensaje: 'exito',
     };
   });
