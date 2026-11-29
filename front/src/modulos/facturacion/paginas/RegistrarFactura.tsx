@@ -1,11 +1,12 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
+import { AlertCircle } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useCompras } from '../../../estado/useCompras';
 import { catalogos } from '../../../config/catalogos';
 import { fechaHoy } from '../../../utilidades/fechas';
 import { moneda, redondear } from '../../../utilidades/formato';
 import type { OrdenCompra } from '../../ordenesCompra/tipos';
-import { calcularImportesLinea, importeOrden, lineasFacturables, ordenesFacturables, proveedorDeOrden, registrarFactura, type LineaFacturable } from '../servicios/facturas';
+import { buscarFacturaDuplicada, calcularImportesLinea, importeOrden, lineasFacturables, ordenesFacturables, proveedorDeOrden, registrarFactura, type LineaFacturable } from '../servicios/facturas';
 import { conciliarConRecepciones } from '../servicios/conciliacionRecepciones';
 import ConciliacionRecepciones from '../componentes/ConciliacionRecepciones';
 import { analizarDiferenciasPrecio } from '../servicios/diferenciasPrecio';
@@ -39,7 +40,8 @@ function FormularioFactura({ orden }: { orden: OrdenCompra }) {
   const lineas = lineasFacturables(compras, orden);
   const proveedor = proveedorDeOrden(compras, orden);
   const [numeroFactura, setNumeroFactura] = useState('');
-  const [codigoAutorizacion, setCodigoAutorizacion] = useState('');
+  const campoNumero = useRef<HTMLInputElement>(null);
+  const modalDuplicado = useRef<HTMLDialogElement>(null);
   const [totalDeclarado, setTotalDeclarado] = useState('');
   const [fechaEmision, setFechaEmision] = useState(fechaHoy);
   const [condicionPago, setCondicionPago] = useState<string>(catalogos.condicionesPagoFactura[0].codigo);
@@ -48,6 +50,25 @@ function FormularioFactura({ orden }: { orden: OrdenCompra }) {
     const usarRecepcion = lineas.some((linea) => linea.cantidadPorFacturar > 0);
     return Object.fromEntries(lineas.map((linea) => [linea.idDetalleOrden, valoresIniciales(linea, usarRecepcion)]));
   });
+
+  const facturaDuplicada = proveedor
+    ? buscarFacturaDuplicada(compras, proveedor.idProveedor, numeroFactura)
+    : undefined;
+  const ordenOriginal = facturaDuplicada
+    ? compras.ordenes.find((item) => item.idOrden === facturaDuplicada.idOrden)
+    : undefined;
+
+  const mostrarDuplicado = () => {
+    if (facturaDuplicada && !modalDuplicado.current?.open) {
+      modalDuplicado.current?.showModal();
+    }
+  };
+
+  const corregirNumero = () => {
+    modalDuplicado.current?.close();
+    campoNumero.current?.focus();
+    campoNumero.current?.select();
+  };
 
   const importes = lineas.map((linea) => {
     const valor = valores[linea.idDetalleOrden];
@@ -95,6 +116,10 @@ function FormularioFactura({ orden }: { orden: OrdenCompra }) {
   const guardar = (evento: FormEvent<HTMLFormElement>) => {
     evento.preventDefault();
     setError('');
+    if (facturaDuplicada) {
+      mostrarDuplicado();
+      return;
+    }
     try {
       registrarFactura({
         numeroFactura,
@@ -121,20 +146,22 @@ function FormularioFactura({ orden }: { orden: OrdenCompra }) {
       <div className="factura-registro__campos">
         <label className="campo">
           Número de factura
-          <input value={numeroFactura} onChange={(e) => setNumeroFactura(e.target.value)} placeholder="Ej. 50" required maxLength={20} />
-        </label>
-        <label className="campo factura-registro__autorizacion">
-          Código Único de Factura (CUF) — opcional
           <input
-            value={codigoAutorizacion}
-            onChange={(e) => setCodigoAutorizacion(e.target.value)}
-            placeholder="Ingresa el código de autorización fiscal"
-            maxLength={128}
-            aria-describedby="factura-cuf-ayuda"
+            ref={campoNumero}
+            value={numeroFactura}
+            onChange={(e) => { setNumeroFactura(e.target.value); setError(''); }}
+            placeholder="Ej. 50"
+            required
+            maxLength={20}
+            aria-invalid={Boolean(facturaDuplicada)}
+            aria-describedby={facturaDuplicada ? 'factura-duplicada' : undefined}
           />
-          <small id="factura-cuf-ayuda" className="texto-secundario">
-            Código que figura en la factura electrónica del proveedor. Si no lo tienes, deja el campo vacío.
-          </small>
+          {facturaDuplicada && (
+            <span className="factura-registro__aviso-duplicado" id="factura-duplicada" role="status">
+              <AlertCircle size={16} aria-hidden="true" />
+              Este número ya está registrado para el proveedor.
+            </span>
+          )}
         </label>
         <label className="campo">
           NIT del proveedor
@@ -198,7 +225,12 @@ function FormularioFactura({ orden }: { orden: OrdenCompra }) {
           pero deberá revisarse antes de aprobar la factura.
         </p>
       )}
-      {conciliacion && <ConciliacionRecepciones resultado={conciliacion} />}
+      {conciliacion && (
+        <details className="factura-registro__comparacion">
+          <summary>Ver conciliación con recepciones</summary>
+          <ConciliacionRecepciones resultado={conciliacion} />
+        </details>
+      )}
       {diferenciasPrecio && <details className="factura-registro__comparacion">
         <summary>Ver diferencias de precio unitario (neto)</summary>
         <p className="texto-secundario">La comparación unitaria redondea a dos decimales. Para los importes exactos utiliza el resumen de abajo.</p>
@@ -224,8 +256,46 @@ function FormularioFactura({ orden }: { orden: OrdenCompra }) {
       </section>
       {error && <p className="alerta alerta--error" role="alert">{error}</p>}
       <div className="acciones">
-        <button type="submit" disabled={!proveedor}>Guardar borrador</button>
+        <button
+          type={facturaDuplicada ? 'button' : 'submit'}
+          disabled={!proveedor}
+          onClick={facturaDuplicada ? mostrarDuplicado : undefined}
+        >Guardar borrador</button>
       </div>
+      <dialog
+        ref={modalDuplicado}
+        className="factura-registro__modal"
+        aria-labelledby="duplicado-titulo"
+        aria-describedby="duplicado-descripcion"
+      >
+        {facturaDuplicada && (
+          <>
+            <header className="factura-registro__modal-encabezado">
+              <span className="factura-registro__modal-icono">
+                <AlertCircle size={25} aria-hidden="true" />
+              </span>
+              <div>
+                <h2 id="duplicado-titulo">Factura duplicada</h2>
+                <p id="duplicado-descripcion">Este documento ya fue registrado. No se guardó una nueva factura.</p>
+              </div>
+            </header>
+            <section className="factura-registro__modal-referencia" aria-label="Referencia original">
+              <h3>Factura original</h3>
+              <dl>
+                <div><dt>Número de factura</dt><dd>{facturaDuplicada.numeroFactura}</dd></div>
+                <div><dt>Proveedor</dt><dd>{facturaDuplicada.razonSocialProveedor}</dd></div>
+                <div><dt>Orden de compra</dt><dd>{ordenOriginal?.numero ?? `Orden #${facturaDuplicada.idOrden}`}</dd></div>
+                <div><dt>Referencia interna</dt><dd>#{facturaDuplicada.idFactura}</dd></div>
+                <div><dt>Estado</dt><dd>{facturaDuplicada.estado}</dd></div>
+              </dl>
+            </section>
+            <p className="texto-secundario">Verifica el número de factura o consulta el documento original en Validación y pagos.</p>
+            <footer className="factura-registro__modal-acciones">
+              <button type="button" onClick={corregirNumero}>Corregir número</button>
+            </footer>
+          </>
+        )}
+      </dialog>
     </form>
   );
 }

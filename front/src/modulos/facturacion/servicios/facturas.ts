@@ -118,6 +118,31 @@ export function ordenesFacturables(compras: EstadoCompartido): OrdenCompra[] {
   });
 }
 
+/** Normaliza la comparación sin alterar la numeración impresa por el proveedor. */
+export function normalizarNumeroFactura(numero: string): string {
+  return numero.trim().toUpperCase();
+}
+
+/** SCRUM-697: busca el documento original, independientemente de su orden o estado. */
+export function buscarFacturaDuplicada(
+  compras: Pick<EstadoCompartido, 'facturas'>,
+  idProveedor: number,
+  numeroFactura: string,
+): Factura | undefined {
+  const numero = normalizarNumeroFactura(numeroFactura);
+  if (!numero) return undefined;
+  return compras.facturas.find((factura) =>
+    factura.idProveedor === idProveedor && normalizarNumeroFactura(factura.numeroFactura) === numero,
+  );
+}
+
+function verificarFacturaDuplicada(compras: EstadoCompartido, idProveedor: number, numero: string): void {
+  const original = buscarFacturaDuplicada(compras, idProveedor, numero);
+  if (!original) return;
+  const orden = compras.ordenes.find((item) => item.idOrden === original.idOrden);
+  throw new Error(`La factura ${original.numeroFactura} de este proveedor ya fue registrada. Referencia #${original.idFactura} · ${orden?.numero ?? `Orden #${original.idOrden}`} · ${original.estado}.`);
+}
+
 export function registrarFactura(datos: DatosRegistroFactura): Factura {
   const compras = obtenerCompras();
   const orden = ordenesFacturables(compras).find((item) => item.idOrden === datos.idOrden);
@@ -130,16 +155,7 @@ export function registrarFactura(datos: DatosRegistroFactura): Factura {
   if (!/^[A-Za-z0-9-]{1,20}$/.test(numero) || !/[A-Za-z0-9]/.test(numero)) {
     throw new Error('El número de factura debe tener entre 1 y 20 letras, números o guiones.');
   }
-  if (
-    compras.facturas.some(
-      (factura) =>
-        factura.numeroFactura.toLowerCase() === numero.toLowerCase() &&
-        factura.idProveedor === proveedor.idProveedor &&
-        factura.estado !== 'Rechazada',
-    )
-  ) {
-    throw new Error(`La factura ${numero} de este proveedor ya fue registrada.`);
-  }
+  verificarFacturaDuplicada(compras, proveedor.idProveedor, numero);
   if (!datos.fechaEmision || datos.fechaEmision > fechaHoy()) {
     throw new Error('La fecha de emisión es obligatoria y no puede ser posterior a hoy.');
   }
@@ -210,12 +226,16 @@ export function registrarFactura(datos: DatosRegistroFactura): Factura {
     estado: 'Borrador',
   };
   if (![factura.total, factura.subtotalBruto, factura.descuentoTotal].every((valor) => valor !== undefined && Number.isSafeInteger(Math.round(valor * 100))) || factura.total <= 0) throw new Error('El total debe ser positivo y estar dentro del rango admitido.');
-  actualizarCompras((actual) => ({
-    ...actual,
-    facturas: [...actual.facturas, factura],
-    mensaje: `Factura ${factura.numeroFactura} guardada como borrador.`,
-    tipoMensaje: 'exito',
-  }));
+  actualizarCompras((actual) => {
+    // Repite la comprobación al guardar, sin depender de la alerta visual.
+    verificarFacturaDuplicada(actual, proveedor.idProveedor, numero);
+    return {
+      ...actual,
+      facturas: [...actual.facturas, factura],
+      mensaje: `Factura ${factura.numeroFactura} guardada como borrador.`,
+      tipoMensaje: 'exito',
+    };
+  });
   return factura;
 }
 
@@ -323,6 +343,6 @@ export function rechazarFactura(idFactura: number): void {
   cambiarFactura(
     idFactura,
     (factura) => ({ ...factura, estado: 'Rechazada' }),
-    'Factura rechazada. Las cantidades quedan libres para registrar la factura corregida.',
+    'Factura rechazada. Las cantidades quedan libres para registrar una factura con otro número.',
   );
 }
