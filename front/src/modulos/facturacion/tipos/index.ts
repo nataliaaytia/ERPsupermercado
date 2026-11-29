@@ -41,6 +41,15 @@ export interface ResultadoMatching {
   observaciones: string[];
 }
 
+/** Constancia local de remisión de una versión concreta. */
+export interface RemisionMatching {
+  referencia: string;
+  version: number;
+  idOrden: number;
+  numeroOrden: string;
+  fecha: string;
+}
+
 export interface Factura {
   idFactura: number;
   numeroFactura: string;
@@ -63,6 +72,7 @@ export interface Factura {
   totalDeclarado?: number;
   total: number;
   estado: EstadoFactura;
+  remisionMatching?: RemisionMatching;
   resultadoMatching?: ResultadoMatching;
   fechaVencimiento?: string;
   fechaEnvioPagos?: string;
@@ -78,5 +88,11 @@ export interface DatosRegistroFactura {
   fechaEmision: string;
   condicionPago: string;
   moneda?: 'BOB';
-  detalles: { idDetalleOrden: number; cantidad: string; precioUnitario: string; descuento?: string; impuestoAdicional?: string }[];
+  detalles: {
+    idDetalleOrden: number;
+    cantidad: string;
+    precioUnitario: string;
+    descuento?: string;
+    impuestoAdicional?: string;
+  }[];
 }
