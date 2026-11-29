@@ -9,30 +9,18 @@ import type {
 
 const publicacionesActivas = new Set<string>();
 
-function crearPayloadEvento(
-    evento: EventoOrdenCompraConfirmada,
-): Omit<
-    EventoOrdenCompraConfirmada,
-    | "estadoPublicacion"
-    | "intentosPublicacion"
-    | "fechaUltimoIntento"
-    | "referenciaPublicacion"
-    | "errorPublicacion"
-> {
+function crearPayloadBackend(evento: EventoOrdenCompraConfirmada) {
     return {
-        idEvento: evento.idEvento,
-        tipoEvento: evento.tipoEvento,
-        correlationId: evento.correlationId,
-        fechaEvento: evento.fechaEvento,
         idOrden: evento.idOrden,
         numeroOrden: evento.numeroOrden,
-        fechaOrden: evento.fechaOrden,
-        referenciaProveedor: evento.referenciaProveedor,
-        fechaConfirmacionProveedor:
-            evento.fechaConfirmacionProveedor,
-        proveedor: evento.proveedor,
-        total: evento.total,
-        detalles: evento.detalles,
+        proveedorId: evento.proveedor?.idProveedor ?? 1,
+        estadoOrden: "CONFIRMADA_PROVEEDOR",
+        montoTotal: evento.total ?? 0,
+        detalles: (evento.detalles ?? []).map(det => ({
+            productoId: det.idProducto,
+            cantidad: det.cantidad,
+            precioUnitario: det.precioUnitario,
+        })),
     };
 }
 
@@ -81,10 +69,7 @@ function actualizarPublicacion(
                         intentosPublicacion: existeIntento
                             ? intentos.map(item =>
                                   item.numero === intento.numero
-                                      ? {
-                                            ...item,
-                                            ...intento,
-                                        }
+                                      ? { ...item, ...intento }
                                       : item,
                               )
                             : [...intentos, intento],
@@ -156,15 +141,8 @@ export async function publicarOrdenConfirmadaAContabilidad(
     }
 
     const endpoint =
-        import.meta.env.VITE_ORDEN_COMPRA_CONTABILIDAD_API?.trim();
-    if (!endpoint) {
-        actualizarPublicacion(idEvento, {
-            estadoPublicacion: "Pendiente de configuración",
-            errorPublicacion:
-                "Configura VITE_ORDEN_COMPRA_CONTABILIDAD_API para conectar el publicador de Contabilidad.",
-        });
-        return;
-    }
+        import.meta.env.VITE_ORDEN_COMPRA_CONTABILIDAD_API?.trim() ||
+        "http://localhost:8084/api/ordenes-confirmadas/enviar-contabilidad";
 
     const numeroIntento =
         evento.intentosPublicacion.reduce(
@@ -198,7 +176,7 @@ export async function publicarOrdenConfirmadaAContabilidad(
                     "Content-Type": "application/json",
                     "Idempotency-Key": evento.idEvento,
                 },
-                body: JSON.stringify(crearPayloadEvento(evento)),
+                body: JSON.stringify(crearPayloadBackend(evento)),
             });
         } catch (fallo) {
             const mensaje =
@@ -216,8 +194,12 @@ export async function publicarOrdenConfirmadaAContabilidad(
             return;
         }
 
-        if (!respuesta.ok) {
-            const mensaje = `El publicador de Contabilidad respondió HTTP ${respuesta.status}.`;
+        const datosRespuesta = await respuesta.json().catch(() => null);
+
+        if (!respuesta.ok || datosRespuesta?.estadoEnvio === "FALLIDO") {
+            const mensaje =
+                datosRespuesta?.mensaje ||
+                `El publicador de Contabilidad respondió HTTP ${respuesta.status}.`;
             actualizarPublicacion(
                 idEvento,
                 {
@@ -230,7 +212,10 @@ export async function publicarOrdenConfirmadaAContabilidad(
         }
 
         const referenciaPublicacion =
-            respuesta.headers.get("x-message-id") ?? undefined;
+            datosRespuesta?.messageIdPubsub ??
+            respuesta.headers.get("x-message-id") ??
+            undefined;
+
         actualizarPublicacion(
             idEvento,
             {

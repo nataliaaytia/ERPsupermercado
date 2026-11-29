@@ -256,3 +256,99 @@ export function registrarResultadoOrdenCompraContabilidad(
         throw fallo;
     }
 }
+
+const API_BASE =
+    import.meta.env.VITE_API_URL?.trim() || "http://localhost:8084/api";
+
+export async function procesarRespuestaContabilidadEnBackend(params: {
+    idOrden: number;
+    eventId: string;
+    estado: "REGISTRADO" | "RECHAZADO";
+    numeroComprobante?: string;
+    montoComprometido?: number;
+    motivoRechazo?: string;
+    idEventoLocal: string;
+    correlationIdLocal: string;
+}): Promise<unknown> {
+    const fechaAhora = new Date()
+        .toISOString()
+        .replace("T", " ")
+        .substring(0, 19);
+
+    const payloadBackend = {
+        idOrden: params.idOrden,
+        eventId: params.eventId,
+        estado: params.estado,
+        numeroComprobante:
+            params.estado === "REGISTRADO"
+                ? params.numeroComprobante || `ASIENTO-${Date.now()}`
+                : null,
+        montoComprometido:
+            params.estado === "REGISTRADO" ? params.montoComprometido : null,
+        motivoRechazo:
+            params.estado === "RECHAZADO"
+                ? params.motivoRechazo || "Rechazado desde simulación"
+                : null,
+        fechaProcesamientoContable: fechaAhora,
+    };
+
+    const respuesta = await fetch(
+        `${API_BASE.replace(/\/+$/, "")}/respuestas-contabilidad/procesar`,
+        {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                Accept: "application/json",
+            },
+            body: JSON.stringify(payloadBackend),
+        },
+    );
+
+    const textoCrudo = await respuesta.text();
+    let datos: Record<string, unknown> | undefined;
+
+    if (textoCrudo) {
+        try {
+            const parsed: unknown = JSON.parse(textoCrudo);
+            if (esRegistro(parsed)) {
+                datos = parsed;
+            }
+        } catch {
+            // La respuesta del backend es texto plano (ej. IllegalArgumentException)
+        }
+    }
+
+    if (!respuesta.ok) {
+        throw new Error(
+            (typeof datos?.mensaje === "string" && datos.mensaje) ||
+                (typeof datos?.message === "string" && datos.message) ||
+                textoCrudo ||
+                `Error al procesar respuesta contable (HTTP ${respuesta.status})`,
+        );
+    }
+
+    registrarResultadoOrdenCompraContabilidad(
+        {
+            idEvento: params.idEventoLocal,
+            correlationId: params.correlationIdLocal,
+            idOrden: params.idOrden,
+            fechaResultado: new Date().toISOString(),
+            estadoProcesamiento:
+                params.estado === "REGISTRADO"
+                    ? "CompromisoRegistrado"
+                    : "Rechazado",
+            ...(params.estado === "REGISTRADO"
+                ? {
+                      idCompromisoContable:
+                          payloadBackend.numeroComprobante ?? "ASIENTO-OK",
+                  }
+                : {
+                      motivoRechazo:
+                          payloadBackend.motivoRechazo ?? "Rechazado",
+                  }),
+        },
+        { idMensajePubSub: params.eventId },
+    );
+
+    return datos;
+}

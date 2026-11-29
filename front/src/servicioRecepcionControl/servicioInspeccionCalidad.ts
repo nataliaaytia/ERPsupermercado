@@ -4,9 +4,21 @@ import type {
     InspeccionCalidadRecepcion,
 } from "./tiposInspeccion";
 
+const API_BASE =
+    import.meta.env.VITE_API_URL?.trim() || "http://localhost:8084/api";
+
+interface ItemInspeccionBackend {
+    idDetalle: number;
+    cantidadConforme: number;
+    cantidadRechazada: number;
+    observacion: string;
+}
+
 export function registrarInspeccionCalidad(
     datos: DatosInspeccionCalidad,
 ): void {
+    const itemsBackend: ItemInspeccionBackend[] = [];
+
     actualizarCompras(actual => {
         const recepciones = actual.recepcionesRegistradas.filter(
             recepcion => recepcion.idRecepcion === datos.idRecepcion,
@@ -133,9 +145,33 @@ export function registrarInspeccionCalidad(
             detalles,
         };
 
+        itemsBackend.length = 0;
+        for (const det of detalles) {
+            itemsBackend.push({
+                idDetalle: det.idDetalleOrden,
+                cantidadConforme: det.cantidadConforme,
+                cantidadRechazada: det.cantidadRechazada,
+                observacion:
+                    det.motivoRechazo ?? "Inspección conforme desde Recepción",
+            });
+        }
+
         return {
             ...actual,
             inspeccionesCalidad: [...actual.inspeccionesCalidad, inspeccion],
         };
     });
+
+    for (const item of itemsBackend) {
+        void fetch(`${API_BASE.replace(/\/+$/, "")}/inspecciones`, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                Accept: "application/json",
+            },
+            body: JSON.stringify(item),
+        }).catch(err =>
+            console.warn("No se pudo sincronizar inspección con Backend:", err),
+        );
+    }
 }

@@ -2,6 +2,9 @@ import { actualizarCompras } from "../requisicionesCotizaciones/almacenCompras";
 import type { RecepcionValidada } from "../servicioOrdenesCompra/tipos";
 import { calcularSaldosEntrega } from "../servicioOrdenesCompra/utilidadesSeguimientoEntregas";
 
+const API_BASE =
+    import.meta.env.VITE_API_URL?.trim() || "http://localhost:8084/api";
+
 export interface DatosConfirmacionRecepcion {
     idRecepcion: number;
     detalles: {
@@ -13,6 +16,12 @@ export interface DatosConfirmacionRecepcion {
 export function confirmarRecepcion(
     datos: DatosConfirmacionRecepcion,
 ): void {
+    let payloadBackend: {
+        idRecepcion: number;
+        responsableAutorizacion: string;
+        observaciones: string;
+    } | null = null;
+
     actualizarCompras(actual => {
         const recepcion = actual.recepcionesRegistradas.find(
             item => item.idRecepcion === datos.idRecepcion,
@@ -107,6 +116,12 @@ export function confirmarRecepcion(
             detalles,
         };
 
+        payloadBackend = {
+            idRecepcion: recepcion.idRecepcion,
+            responsableAutorizacion: "Jefe de Recepción y Control",
+            observaciones: "Validación final confirmada desde Recepción y Control",
+        };
+
         return {
             ...actual,
             recepcionesValidadas: [
@@ -115,4 +130,20 @@ export function confirmarRecepcion(
             ],
         };
     });
+
+    if (payloadBackend) {
+        void fetch(
+            `${API_BASE.replace(/\/+$/, "")}/autorizaciones-recepcion/confirmar`,
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    Accept: "application/json",
+                },
+                body: JSON.stringify(payloadBackend),
+            },
+        ).catch(err =>
+            console.warn("No se pudo sincronizar autorización con Backend:", err),
+        );
+    }
 }

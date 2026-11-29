@@ -8,6 +8,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
+
 @RestController
 @RequestMapping("/api/ordenes-compra")
 @CrossOrigin(origins = "*")
@@ -18,6 +20,16 @@ public class CompromisoEntregaController {
     public CompromisoEntregaController(
             CompromisoEntregaService compromisoEntregaService) {
         this.compromisoEntregaService = compromisoEntregaService;
+    }
+
+    @GetMapping("/{idOrden}/compromisos")
+    public ResponseEntity<List<CompromisoEntregaResponse>> listarPorOrden(
+            @PathVariable Long idOrden) {
+
+        List<CompromisoEntregaResponse> respuesta =
+                compromisoEntregaService.listarPorOrden(idOrden);
+
+        return ResponseEntity.ok(respuesta);
     }
 
     @PostMapping("/{idOrden}/detalles/{idDetalle}/compromisos")

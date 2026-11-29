@@ -3,8 +3,12 @@ import type { RecepcionValidada } from "../servicioOrdenesCompra/tipos";
 import type { InspeccionCalidadRecepcion } from "./tiposInspeccion";
 import {
     consultarOrdenParaConciliacion,
+    notificarDisponibilidadDespachos,
 } from "./servicioConciliacionRecepcion";
-import type { OrdenConciliable } from "./servicioConciliacionRecepcion";
+import type {
+    OrdenConciliable,
+    NotificacionDespachoResponse,
+} from "./servicioConciliacionRecepcion";
 import type { RecepcionRegistrada } from "./tiposRecepcion";
 
 interface Props {
@@ -52,7 +56,7 @@ function construirFilas(
         return {
             idDetalleOrden,
             producto:
-                lineaOrden?.producto.descripcion.trim() ||
+                lineaOrden?.producto?.descripcion?.trim() ||
                 "Línea recibida no encontrada en la orden",
             cantidadSolicitada,
             cantidadRecibida,
@@ -84,10 +88,15 @@ export default function ConciliacionRecepcion({
     const [error, setError] = useState("");
     const [consultando, setConsultando] = useState(false);
 
+    const [notificando, setNotificando] = useState(false);
+    const [resultadoDespacho, setResultadoDespacho] =
+        useState<NotificacionDespachoResponse>();
+
     async function conciliar() {
         setConsultando(true);
         setError("");
         setOrden(undefined);
+        setResultadoDespacho(undefined);
 
         try {
             const resultado = await consultarOrdenParaConciliacion(
@@ -105,9 +114,28 @@ export default function ConciliacionRecepcion({
         }
     }
 
-    const filas = orden
-        ? construirFilas(orden, inspeccion, validacion)
-        : [];
+    async function enviarADespachos() {
+        setNotificando(true);
+        setError("");
+        setResultadoDespacho(undefined);
+
+        try {
+            const res = await notificarDisponibilidadDespachos(
+                recepcion.idRecepcion,
+            );
+            setResultadoDespacho(res);
+        } catch (fallo) {
+            setError(
+                fallo instanceof Error
+                    ? fallo.message
+                    : "No se pudo notificar a Despachos.",
+            );
+        } finally {
+            setNotificando(false);
+        }
+    }
+
+    const filas = orden ? construirFilas(orden, inspeccion, validacion) : [];
     const diferenciasPendientes = filas.some(
         fila =>
             fila.cantidadSolicitada === null ||
@@ -152,8 +180,12 @@ export default function ConciliacionRecepcion({
                                     <th scope="col">Solicitadas</th>
                                     <th scope="col">Recibidas</th>
                                     <th scope="col">Aceptadas</th>
-                                    <th scope="col">Diferencia recibida - solicitada</th>
-                                    <th scope="col">Diferencia aceptada - solicitada</th>
+                                    <th scope="col">
+                                        Diferencia recibida - solicitada
+                                    </th>
+                                    <th scope="col">
+                                        Diferencia aceptada - solicitada
+                                    </th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -164,11 +196,13 @@ export default function ConciliacionRecepcion({
                                             {fila.idDetalleOrden}
                                         </th>
                                         <td>
-                                            {fila.cantidadSolicitada ?? "No está en la orden"}
+                                            {fila.cantidadSolicitada ??
+                                                "No está en la orden"}
                                         </td>
                                         <td>{fila.cantidadRecibida}</td>
                                         <td>
-                                            {fila.cantidadAceptada ?? "Pendiente de aceptación"}
+                                            {fila.cantidadAceptada ??
+                                                "Pendiente de aceptación"}
                                         </td>
                                         <td>
                                             {diferenciaTexto(
@@ -197,6 +231,34 @@ export default function ConciliacionRecepcion({
                             ? "Hay diferencias o aceptación pendiente. No se puede declarar la conciliación conforme."
                             : "Sin diferencias pendientes. La conciliación puede declararse conforme."}
                     </p>
+
+                    {!diferenciasPendientes && (
+                        <div style={{ marginTop: "1rem" }}>
+                            <button
+                                type="button"
+                                onClick={() => void enviarADespachos()}
+                                disabled={notificando}
+                            >
+                                {notificando
+                                    ? "Publicando en Pub/Sub…"
+                                    : "Confirmar conciliación y notificar a Despachos"}
+                            </button>
+
+                            {resultadoDespacho && (
+                                <p
+                                    className="ordenes-compra__exito"
+                                    role="status"
+                                >
+                                    {resultadoDespacho.mensaje} · Estado:{" "}
+                                    <strong>
+                                        {resultadoDespacho.estadoEnvio}
+                                    </strong>
+                                    {resultadoDespacho.messageIdPubsub &&
+                                        ` · MessageId GCP: ${resultadoDespacho.messageIdPubsub}`}
+                                </p>
+                            )}
+                        </div>
+                    )}
                 </>
             )}
         </section>

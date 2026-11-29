@@ -1,91 +1,315 @@
-
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import type { OrdenCompra } from "./tipos";
 import {
-  cantidadComprometida,
+  consultarCompromisosApi,
+  consultarOrdenesAprobadasApi,
   fechaHoy,
-  registrarCompromiso,
+  registrarCompromisoApi,
 } from "./compromisosEntrega";
+import type { CompromisoEntregaApi } from "./compromisosEntrega";
 
 interface CompromisosEntregaOrdenProps {
   ordenes: OrdenCompra[];
+  idOrdenInicial?: number | null;
+  idCompromisoInicial?: number | null;
 }
 
 export default function CompromisosEntregaOrden({
   ordenes,
+  idOrdenInicial = null,
+  idCompromisoInicial = null,
 }: CompromisosEntregaOrdenProps) {
-  const [idOrden, setIdOrden] = useState("");
+  const [ordenesApi, setOrdenesApi] = useState<
+    OrdenCompra[] | null
+  >(null);
+  const [cargandoOrdenes, setCargandoOrdenes] = useState(true);
+  const [errorCargaOrdenes, setErrorCargaOrdenes] = useState("");
+  const [recargaOrdenes, setRecargaOrdenes] = useState(0);
+
+  const [idOrden, setIdOrden] = useState(
+    idOrdenInicial ? String(idOrdenInicial) : "",
+  );
   const [idDetalle, setIdDetalle] = useState("");
   const [fechaEntrega, setFechaEntrega] = useState(fechaHoy);
   const [cantidad, setCantidad] = useState("");
   const [observacion, setObservacion] = useState("");
+  const [compromisos, setCompromisos] = useState<
+    CompromisoEntregaApi[]
+  >([]);
+  const [ordenCompromisosCargada, setOrdenCompromisosCargada] =
+    useState<number | null>(null);
+  const [cargandoCompromisos, setCargandoCompromisos] =
+    useState(false);
+  const [recarga, setRecarga] = useState(0);
+  const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState("");
+  const [errorCarga, setErrorCarga] = useState("");
   const [mensaje, setMensaje] = useState("");
+  const [idCompromisoResaltado, setIdCompromisoResaltado] =
+    useState<number | null>(idCompromisoInicial);
+
+  useEffect(() => {
+    let cancelado = false;
+
+    setCargandoOrdenes(true);
+    setErrorCargaOrdenes("");
+
+    consultarOrdenesAprobadasApi()
+      .then(resultado => {
+        if (!cancelado) {
+          setOrdenesApi(resultado);
+        }
+      })
+      .catch(fallo => {
+        if (!cancelado) {
+          setErrorCargaOrdenes(
+            fallo instanceof Error
+              ? fallo.message
+              : "No se pudieron consultar las órdenes aprobadas.",
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelado) {
+          setCargandoOrdenes(false);
+        }
+      });
+
+    return () => {
+      cancelado = true;
+    };
+  }, [recargaOrdenes]);
 
   useEffect(() => {
     if (!mensaje) return;
 
     const temporizador = window.setTimeout(
       () => setMensaje(""),
-      3500
+      3500,
     );
 
     return () => window.clearTimeout(temporizador);
   }, [mensaje]);
 
-  const confirmadas = ordenes.filter(
-    orden => orden.estado === "Confirmada"
+  useEffect(() => {
+    let cancelado = false;
+
+    if (!idOrden) {
+      setCompromisos([]);
+      setOrdenCompromisosCargada(null);
+      setErrorCarga("");
+      setCargandoCompromisos(false);
+
+      return () => {
+        cancelado = true;
+      };
+    }
+
+    const idOrdenSeleccionada = Number(idOrden);
+
+    setCompromisos([]);
+    setOrdenCompromisosCargada(null);
+    setErrorCarga("");
+    setCargandoCompromisos(true);
+
+    consultarCompromisosApi(idOrdenSeleccionada)
+      .then(resultado => {
+        if (cancelado) return;
+
+        setCompromisos(resultado);
+        setOrdenCompromisosCargada(idOrdenSeleccionada);
+      })
+      .catch(fallo => {
+        if (cancelado) return;
+
+        setErrorCarga(
+          fallo instanceof Error
+            ? fallo.message
+            : "No se pudieron consultar los compromisos de la orden.",
+        );
+      })
+      .finally(() => {
+        if (!cancelado) {
+          setCargandoCompromisos(false);
+        }
+      });
+
+    return () => {
+      cancelado = true;
+    };
+  }, [idOrden, recarga]);
+
+  useEffect(() => {
+    if (
+      idCompromisoResaltado === null ||
+      !idOrden ||
+      ordenCompromisosCargada !== Number(idOrden)
+    ) {
+      return;
+    }
+
+    const compromisoExiste = compromisos.some(
+      compromiso =>
+        compromiso.idCompromiso === idCompromisoResaltado,
+    );
+
+    if (!compromisoExiste) {
+      setError(
+        "No se encontró el compromiso solicitado en esta orden.",
+      );
+      return;
+    }
+
+    window.requestAnimationFrame(() => {
+      document
+        .getElementById(
+          `compromiso-${idCompromisoResaltado}`,
+        )
+        ?.scrollIntoView({
+          behavior: "smooth",
+          block: "center",
+        });
+    });
+
+    setMensaje("Se abrió el compromiso vencido seleccionado.");
+  }, [
+    compromisos,
+    idCompromisoResaltado,
+    idOrden,
+    ordenCompromisosCargada,
+  ]);
+
+  const ordenesDisponibles = ordenesApi ?? ordenes;
+
+  const confirmadas = ordenesDisponibles.filter(
+    orden =>
+      orden.estado === "Confirmada" ||
+      orden.estado === "APROBADA",
   );
 
   const orden = confirmadas.find(
-    item => item.idOrden === Number(idOrden)
+    item => item.idOrden === Number(idOrden),
   );
 
   const detalle = orden?.detalles.find(
-    item => item.idDetalle === Number(idDetalle)
+    item => item.idDetalle === Number(idDetalle),
   );
 
+  const compromisosDeOrden =
+    orden && ordenCompromisosCargada === orden.idOrden
+      ? compromisos.filter(
+          compromiso => compromiso.idOrden === orden.idOrden,
+        )
+      : [];
+
   const comprometida = detalle
-    ? cantidadComprometida(detalle)
+    ? compromisosDeOrden
+        .filter(
+          compromiso =>
+            compromiso.idDetalle === detalle.idDetalle,
+        )
+        .reduce(
+          (total, compromiso) =>
+            total + compromiso.cantidad,
+          0,
+        )
     : 0;
 
   const pendiente = detalle
     ? detalle.cantidad - comprometida
     : 0;
 
-  const compromisos =
-    orden?.detalles
-      .flatMap(linea =>
-        (linea.compromisos ?? []).map(compromiso => ({
-          linea,
-          compromiso,
-        }))
-      )
-      .sort((a, b) =>
-        a.compromiso.fechaEntrega.localeCompare(
-          b.compromiso.fechaEntrega
-        )
-      ) ?? [];
+  const listaOrdenada = [...compromisosDeOrden].sort(
+    (a, b) =>
+      a.fechaEntrega.localeCompare(b.fechaEntrega) ||
+      a.idCompromiso - b.idCompromiso,
+  );
+
+  const puedeRegistrar =
+    Boolean(detalle) &&
+    pendiente > 0 &&
+    !cargandoCompromisos &&
+    !guardando &&
+    !errorCarga &&
+    ordenCompromisosCargada === orden?.idOrden;
 
   function limpiarAvisos() {
     setError("");
     setMensaje("");
   }
 
-  function guardar(evento: FormEvent<HTMLFormElement>) {
+  async function guardar(
+    evento: FormEvent<HTMLFormElement>,
+  ) {
     evento.preventDefault();
     limpiarAvisos();
 
     if (!orden || !detalle) {
       setError(
-        "Selecciona una orden confirmada y una de sus líneas."
+        "Selecciona una orden confirmada y una de sus líneas.",
       );
       return;
     }
 
+    if (
+      errorCarga ||
+      ordenCompromisosCargada !== orden.idOrden
+    ) {
+      setError(
+        "Espera a que se carguen los compromisos de la orden antes de registrar uno nuevo.",
+      );
+      return;
+    }
+
+    if (!fechaEntrega) {
+      setError("La fecha de entrega es obligatoria.");
+      return;
+    }
+
+    const fechaMinima =
+      orden.fecha > fechaHoy() ? orden.fecha : fechaHoy();
+
+    if (fechaEntrega < fechaMinima) {
+      setError(
+        "La fecha de entrega no puede ser anterior a hoy ni a la fecha de la orden.",
+      );
+      return;
+    }
+
+    if (!/^\d+$/.test(cantidad.trim())) {
+      setError(
+        "La cantidad debe ser un número entero mayor que cero.",
+      );
+      return;
+    }
+
+    const cantidadNumerica = Number(cantidad);
+
+    if (
+      !Number.isSafeInteger(cantidadNumerica) ||
+      cantidadNumerica <= 0
+    ) {
+      setError(
+        "La cantidad debe ser un número entero mayor que cero.",
+      );
+      return;
+    }
+
+    if (cantidadNumerica > pendiente) {
+      setError(
+        `La cantidad supera el saldo de la línea: ${Math.max(
+          0,
+          pendiente,
+        )}.`,
+      );
+      return;
+    }
+
+    setGuardando(true);
+
     try {
-      registrarCompromiso({
+      const compromiso = await registrarCompromisoApi({
         idOrden: orden.idOrden,
         idDetalle: detalle.idDetalle,
         fechaEntrega,
@@ -93,33 +317,84 @@ export default function CompromisosEntregaOrden({
         observacion,
       });
 
+      setCompromisos(actuales =>
+        [...actuales, compromiso].sort(
+          (a, b) =>
+            a.fechaEntrega.localeCompare(b.fechaEntrega) ||
+            a.idCompromiso - b.idCompromiso,
+        ),
+      );
+
       setCantidad("");
       setObservacion("");
       setMensaje(
-        "Compromiso de entrega registrado correctamente."
+        "Compromiso de entrega registrado correctamente.",
       );
     } catch (fallo) {
       setError(
         fallo instanceof Error
           ? fallo.message
-          : "No se pudo guardar el compromiso."
+          : "No se pudo guardar el compromiso.",
       );
+    } finally {
+      setGuardando(false);
     }
+  }
+
+  if (cargandoOrdenes && ordenesApi === null) {
+    return (
+      <div className="ordenes-compra__tarjeta">
+        <p role="status">Consultando órdenes aprobadas…</p>
+      </div>
+    );
   }
 
   if (confirmadas.length === 0) {
     return (
       <div className="ordenes-compra__tarjeta">
-        <p>
-          No hay órdenes confirmadas disponibles para
-          programar entregas.
-        </p>
+        {errorCargaOrdenes && (
+          <div className="ordenes-compra__error" role="alert">
+            <p>{errorCargaOrdenes}</p>
+            <button
+              type="button"
+              onClick={() =>
+                setRecargaOrdenes(actual => actual + 1)
+              }
+            >
+              Reintentar consulta
+            </button>
+          </div>
+        )}
+
+        {!errorCargaOrdenes && (
+          <p>
+            No hay órdenes confirmadas disponibles para
+            programar entregas.
+          </p>
+        )}
       </div>
     );
   }
 
   return (
     <>
+      {errorCargaOrdenes && (
+        <div className="ordenes-compra__error" role="alert">
+          <p>
+            No se pudieron cargar las órdenes del backend:
+            {" "}{errorCargaOrdenes}
+          </p>
+          <button
+            type="button"
+            onClick={() =>
+              setRecargaOrdenes(actual => actual + 1)
+            }
+          >
+            Reintentar consulta
+          </button>
+        </div>
+      )}
+
       <label className="ordenes-compra__campo">
         Orden confirmada
         <select
@@ -127,6 +402,7 @@ export default function CompromisosEntregaOrden({
           onChange={evento => {
             setIdOrden(evento.target.value);
             setIdDetalle("");
+            setIdCompromisoResaltado(null);
             setFechaEntrega(fechaHoy());
             setCantidad("");
             setObservacion("");
@@ -136,10 +412,7 @@ export default function CompromisosEntregaOrden({
           <option value="">Selecciona una orden</option>
 
           {confirmadas.map(item => (
-            <option
-              key={item.idOrden}
-              value={item.idOrden}
-            >
+            <option key={item.idOrden} value={item.idOrden}>
               {item.numero}
             </option>
           ))}
@@ -151,14 +424,30 @@ export default function CompromisosEntregaOrden({
           <div className="ordenes-compra__resumen">
             <strong>{orden.numero}</strong>
 
-            <span>
-              Fecha de orden: {orden.fecha}
-            </span>
+            <span>Fecha de orden: {orden.fecha}</span>
 
             <span className="ordenes-compra__estado">
               {orden.estado}
             </span>
           </div>
+
+          {cargandoCompromisos && (
+            <p role="status">
+              Consultando compromisos de entrega…
+            </p>
+          )}
+
+          {errorCarga && (
+            <div className="ordenes-compra__error" role="alert">
+              <p>{errorCarga}</p>
+              <button
+                type="button"
+                onClick={() => setRecarga(actual => actual + 1)}
+              >
+                Reintentar consulta
+              </button>
+            </div>
+          )}
 
           <form
             className="ordenes-compra__tarjeta"
@@ -177,17 +466,14 @@ export default function CompromisosEntregaOrden({
                   limpiarAvisos();
                 }}
               >
-                <option value="">
-                  Selecciona una línea
-                </option>
+                <option value="">Selecciona una línea</option>
 
                 {orden.detalles.map((linea, indice) => (
                   <option
                     key={linea.idDetalle}
                     value={linea.idDetalle}
                   >
-                    {indice + 1}.{" "}
-                    {linea.producto.descripcion}
+                    {indice + 1}. {linea.producto.descripcion}
                   </option>
                 ))}
               </select>
@@ -212,9 +498,7 @@ export default function CompromisosEntregaOrden({
               </dl>
             )}
 
-            <fieldset
-              disabled={!detalle || pendiente <= 0}
-            >
+            <fieldset disabled={!puedeRegistrar}>
               <div className="ordenes-compra__fila">
                 <label className="ordenes-compra__campo">
                   Fecha de entrega
@@ -263,8 +547,10 @@ export default function CompromisosEntregaOrden({
                 />
               </label>
 
-              <button type="submit">
-                Guardar compromiso
+              <button type="submit" disabled={guardando}>
+                {guardando
+                  ? "Guardando…"
+                  : "Guardar compromiso"}
               </button>
             </fieldset>
 
@@ -297,10 +583,10 @@ export default function CompromisosEntregaOrden({
           <section className="ordenes-compra__tarjeta">
             <h2>Compromisos registrados</h2>
 
-            {compromisos.length === 0 ? (
+            {listaOrdenada.length === 0 ? (
               <p>
-                Esta orden todavía no tiene
-                compromisos de entrega.
+                Esta orden todavía no tiene compromisos de
+                entrega.
               </p>
             ) : (
               <div className="ordenes-compra__tabla">
@@ -317,37 +603,55 @@ export default function CompromisosEntregaOrden({
                   </thead>
 
                   <tbody>
-                    {compromisos.map(
-                      ({ linea, compromiso }) => (
+                    {listaOrdenada.map(compromiso => {
+                      const linea = orden.detalles.find(
+                        item =>
+                          item.idDetalle ===
+                          compromiso.idDetalle,
+                      );
+
+                      const numeroLinea = linea
+                        ? orden.detalles.indexOf(linea) + 1
+                        : "—";
+
+                      const esCompromisoResaltado =
+                        compromiso.idCompromiso ===
+                        idCompromisoResaltado;
+
+                      return (
                         <tr
-                          key={`${linea.idDetalle}-${compromiso.idCompromiso}`}
+                          id={`compromiso-${compromiso.idCompromiso}`}
+                          key={compromiso.idCompromiso}
+                          style={
+                            esCompromisoResaltado
+                              ? {
+                                  outline:
+                                    "2px solid #f0ad4e",
+                                  backgroundColor:
+                                    "rgba(240, 173, 78, 0.12)",
+                                }
+                              : undefined
+                          }
                         >
-                          <td>
-                            {orden.detalles.indexOf(linea) + 1}
-                          </td>
+                          <td>{numeroLinea}</td>
 
                           <td>
-                            {linea.producto.descripcion}
+                            {linea?.producto.descripcion ??
+                              `Producto ${compromiso.productoId}`}
                           </td>
 
-                          <td>
-                            {compromiso.fechaEntrega}
-                          </td>
+                          <td>{compromiso.fechaEntrega}</td>
 
-                          <td>
-                            {compromiso.cantidad}
-                          </td>
+                          <td>{compromiso.cantidad}</td>
 
-                          <td>
-                            {compromiso.estado}
-                          </td>
+                          <td>{compromiso.estado}</td>
 
                           <td>
                             {compromiso.observacion || "—"}
                           </td>
                         </tr>
-                      )
-                    )}
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>

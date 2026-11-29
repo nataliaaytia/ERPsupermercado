@@ -9,6 +9,8 @@ import DetalleOrdenCompra from "./DetalleOrdenCompra";
 import CompromisosEntregaOrden from "./CompromisosEntregaOrden";
 import CondicionesLogisticasOrden from "./CondicionesLogisticasOrden";
 import SeguimientoEntregas from "./SeguimientoEntregas";
+import BandejaDemoras from "./BandejaDemoras";
+import type { DemoraEntrega } from "./calcularDemoras";
 
 import { guardarOrdenesCompra } from "./compromisosEntrega";
 
@@ -23,7 +25,13 @@ const opcionesOrdenes = [
   "Compromisos de entrega",
   "Condiciones logísticas",
   "Pendientes de entrega",
+  "Compromisos vencidos",
 ];
+
+interface NavegacionCompromiso {
+  idOrden: number;
+  idCompromiso: number;
+}
 
 export default function ServicioOrdenesCompra() {
   const { ordenes, errorCarga } = useRequisiciones();
@@ -33,14 +41,26 @@ export default function ServicioOrdenesCompra() {
   const [idOrdenDetalle, setIdOrdenDetalle] = useState<
     number | null
   >(null);
+  const [navegacionCompromiso, setNavegacionCompromiso] =
+    useState<NavegacionCompromiso | null>(null);
 
   function abrirDetalle(idOrden: number) {
     setIdOrdenDetalle(idOrden);
+    setNavegacionCompromiso(null);
     setOpcionActiva(3);
+  }
+
+  function abrirCompromisoVencido(demora: DemoraEntrega) {
+    setNavegacionCompromiso({
+      idOrden: demora.idOrden,
+      idCompromiso: demora.idCompromiso,
+    });
+    setOpcionActiva(4);
   }
 
   function elegirOpcion(indice: number) {
     setOpcionActiva(indice);
+    setNavegacionCompromiso(null);
 
     if (indice === 3) {
       setIdOrdenDetalle(null);
@@ -55,7 +75,7 @@ export default function ServicioOrdenesCompra() {
         opcionActiva={opcionActiva}
         abierto={menuAbierto}
         onAbrirCerrar={() =>
-          setMenuAbierto((actual) => !actual)
+          setMenuAbierto(actual => !actual)
         }
         onElegir={elegirOpcion}
       />
@@ -77,13 +97,9 @@ export default function ServicioOrdenesCompra() {
           </p>
         ) : (
           <>
-            {opcionActiva === 0 && (
-              <GenerarOrdenCompra />
-            )}
+            {opcionActiva === 0 && <GenerarOrdenCompra />}
 
-            {opcionActiva === 1 && (
-              <GestionOrdenesBorrador />
-            )}
+            {opcionActiva === 1 && <GestionOrdenesBorrador />}
 
             {opcionActiva === 2 && (
               <BuscarOrdenesCompra
@@ -99,7 +115,18 @@ export default function ServicioOrdenesCompra() {
 
             {opcionActiva === 4 && (
               <CompromisosEntregaOrden
+                key={
+                  navegacionCompromiso
+                    ? `${navegacionCompromiso.idOrden}-${navegacionCompromiso.idCompromiso}`
+                    : "compromisos"
+                }
                 ordenes={ordenes}
+                idOrdenInicial={
+                  navegacionCompromiso?.idOrden ?? null
+                }
+                idCompromisoInicial={
+                  navegacionCompromiso?.idCompromiso ?? null
+                }
               />
             )}
 
@@ -110,8 +137,12 @@ export default function ServicioOrdenesCompra() {
               />
             )}
 
-            {opcionActiva === 6 && (
-              <SeguimientoEntregas />
+            {opcionActiva === 6 && <SeguimientoEntregas />}
+
+            {opcionActiva === 7 && (
+              <BandejaDemoras
+                onVerCompromiso={abrirCompromisoVencido}
+              />
             )}
           </>
         )}

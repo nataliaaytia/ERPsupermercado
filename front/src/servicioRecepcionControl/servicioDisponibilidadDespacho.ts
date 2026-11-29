@@ -492,15 +492,9 @@ export async function publicarDisponibilidadAsincronamente(
         throw new Error("El estado del evento no permite intentar su envío.");
     }
 
-    const endpoint = import.meta.env.VITE_MERCADERIA_DISPONIBLE_API?.trim();
-    if (!endpoint) {
-        actualizarEstadoPublicacion(idEvento, {
-            estadoPublicacion: "Pendiente de configuración",
-            errorPublicacion:
-                "Configura VITE_MERCADERIA_DISPONIBLE_API para conectar el publicador de Entregas/Despachos.",
-        });
-        return;
-    }
+    const endpoint =
+        import.meta.env.VITE_MERCADERIA_DISPONIBLE_API?.trim() ||
+        "http://localhost:8084/api/disponibilidad-despachos/notificar";
 
     const numeroIntento =
         (evento.intentosPublicacion?.reduce(
@@ -524,9 +518,12 @@ export async function publicarDisponibilidadAsincronamente(
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json",
-                    "Idempotency-Key": evento.idEvento,
                 },
-                body: JSON.stringify(evento),
+                body: JSON.stringify({
+                    idRecepcion: evento.idRecepcion,
+                    ubicacionAlmacen: "ALMACEN_ZONA_SUR",
+                    observacion: "Disponibilidad confirmada desde Recepción y Control",
+                }),
             });
         } catch (fallo) {
             const mensaje =
@@ -543,8 +540,12 @@ export async function publicarDisponibilidadAsincronamente(
             return;
         }
 
-        if (!respuesta.ok) {
-            const mensaje = `El publicador respondió HTTP ${respuesta.status}.`;
+        const datosRespuesta = await respuesta.json().catch(() => null);
+
+        if (!respuesta.ok || datosRespuesta?.estadoEnvio === "FALLIDO") {
+            const mensaje =
+                datosRespuesta?.mensaje ||
+                `El publicador respondió HTTP ${respuesta.status}.`;
             actualizarEstadoPublicacion(idEvento, {
                 estadoPublicacion: "Error",
                 errorPublicacion: mensaje,
@@ -556,7 +557,10 @@ export async function publicarDisponibilidadAsincronamente(
         }
 
         const referenciaPublicacion =
-            respuesta.headers.get("x-message-id") ?? undefined;
+            datosRespuesta?.messageIdPubsub ??
+            respuesta.headers.get("x-message-id") ??
+            undefined;
+
         actualizarEstadoPublicacion(idEvento, {
             estadoPublicacion: "Publicado",
             referenciaPublicacion,

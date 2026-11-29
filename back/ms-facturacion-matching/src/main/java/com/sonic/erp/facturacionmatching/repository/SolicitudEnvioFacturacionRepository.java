@@ -16,5 +16,13 @@ public interface SolicitudEnvioFacturacionRepository extends JpaRepository<Solic
     Optional<SolicitudEnvioFacturacion> findByFacturaAndVersionForUpdate(
             @Param("idFactura") Long idFactura, @Param("version") Integer version);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT s FROM SolicitudEnvioFacturacion s WHERE s.correlationId = :correlationId ORDER BY s.idSolicitud DESC")
+    List<SolicitudEnvioFacturacion> findByCorrelationIdForUpdate(@Param("correlationId") String correlationId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT s FROM SolicitudEnvioFacturacion s WHERE s.eventId = :eventId")
+    Optional<SolicitudEnvioFacturacion> findByEventIdForUpdate(@Param("eventId") String eventId);
+
     List<SolicitudEnvioFacturacion> findByFacturaIdFacturaOrderByFechaCreacionDesc(Long idFactura);
 }

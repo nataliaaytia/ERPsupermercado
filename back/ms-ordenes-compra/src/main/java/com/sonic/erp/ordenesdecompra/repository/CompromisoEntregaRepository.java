@@ -3,6 +3,7 @@ package com.sonic.erp.ordenesdecompra.repository;
 import com.sonic.erp.ordenesdecompra.entity.CompromisoEntrega;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
@@ -16,7 +17,21 @@ public interface CompromisoEntregaRepository
             FROM CompromisoEntrega c
             WHERE c.detalleOrden.idDetalle = :idDetalle
             """)
-    Long sumarCantidadComprometidaPorDetalle(Long idDetalle);
+    Long sumarCantidadComprometidaPorDetalle(
+            @Param("idDetalle") Long idDetalle
+    );
+
+    @Query("""
+            SELECT c
+            FROM CompromisoEntrega c
+            JOIN FETCH c.detalleOrden d
+            JOIN FETCH d.ordenCompra o
+            WHERE o.idOrden = :idOrden
+            ORDER BY c.fechaEntrega ASC, c.idCompromiso ASC
+            """)
+    List<CompromisoEntrega> buscarPorIdOrden(
+            @Param("idOrden") Long idOrden
+    );
 
     @Query("""
             SELECT c

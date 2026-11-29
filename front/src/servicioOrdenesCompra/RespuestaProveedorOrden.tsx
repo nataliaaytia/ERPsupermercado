@@ -1,4 +1,3 @@
-
 import { useEffect, useId, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { useRequisiciones } from "../requisicionesCotizaciones/useRequisiciones";
@@ -11,6 +10,7 @@ import {
   publicarOrdenConfirmadaAContabilidad,
   recuperarPublicacionesContabilidadInterrumpidas,
 } from "./servicioEventoContabilidad";
+import { procesarRespuestaContabilidadEnBackend } from "./servicioResultadoContabilidad";
 import "./RespuestaProveedorOrden.css";
 
 interface Props {
@@ -41,6 +41,7 @@ export default function RespuestaProveedorOrden({
   const [fecha, setFecha] = useState(fechaLocal());
   const [observacion, setObservacion] = useState("");
   const [procesando, setProcesando] = useState(false);
+  const [simulandoContabilidad, setSimulandoContabilidad] = useState(false);
   const [confirmando, setConfirmando] = useState(false);
   const [error, setError] = useState("");
 
@@ -155,6 +156,36 @@ export default function RespuestaProveedorOrden({
       );
     } finally {
       setProcesando(false);
+    }
+  }
+
+  async function simularRespuestaContable(estado: "REGISTRADO" | "RECHAZADO") {
+    if (!eventoContabilidad || simulandoContabilidad) return;
+
+    setSimulandoContabilidad(true);
+    setError("");
+
+    try {
+      const eventIdReal =
+        eventoContabilidad.referenciaPublicacion ||
+        eventoContabilidad.correlationId;
+
+      await procesarRespuestaContabilidadEnBackend({
+        idOrden: eventoContabilidad.idOrden,
+        eventId: eventIdReal,
+        estado,
+        montoComprometido: eventoContabilidad.total ?? 0,
+        idEventoLocal: eventoContabilidad.idEvento,
+        correlationIdLocal: eventoContabilidad.correlationId,
+      });
+    } catch (fallo) {
+      setError(
+        fallo instanceof Error
+          ? fallo.message
+          : "No se pudo procesar la respuesta contable en Backend.",
+      );
+    } finally {
+      setSimulandoContabilidad(false);
     }
   }
 
@@ -344,11 +375,44 @@ export default function RespuestaProveedorOrden({
                   )}
                 </>
               ) : (
-                <p className="respuesta-proveedor__aviso" role="status">
-                  {eventoContabilidad.estadoPublicacion === "Publicado"
-                    ? "Pendiente de respuesta de Contabilidad."
-                    : "Aún no se ha publicado el evento; no hay resultado que procesar."}
-                </p>
+                <>
+                  <p className="respuesta-proveedor__aviso" role="status">
+                    {eventoContabilidad.estadoPublicacion === "Publicado"
+                      ? "Pendiente de respuesta de Contabilidad."
+                      : "Aún no se ha publicado el evento; no hay resultado que procesar."}
+                  </p>
+
+                  {eventoContabilidad.estadoPublicacion === "Publicado" && (
+                    <div
+                      className="respuesta-proveedor__acciones"
+                      style={{ marginTop: "0.75rem" }}
+                    >
+                      <button
+                        type="button"
+                        className="respuesta-proveedor__principal"
+                        disabled={simulandoContabilidad}
+                        onClick={() =>
+                          void simularRespuestaContable("REGISTRADO")
+                        }
+                      >
+                        {simulandoContabilidad
+                          ? "Procesando..."
+                          : "Simular compromiso registrado (Contabilidad)"}
+                      </button>
+
+                      <button
+                        type="button"
+                        className="respuesta-proveedor__secundario"
+                        disabled={simulandoContabilidad}
+                        onClick={() =>
+                          void simularRespuestaContable("RECHAZADO")
+                        }
+                      >
+                        Simular rechazo contable
+                      </button>
+                    </div>
+                  )}
+                </>
               )}
               {erroresContabilidad.length > 0 && (
                 <div>
@@ -380,6 +444,14 @@ export default function RespuestaProveedorOrden({
                   role="status"
                 >
                   {eventoContabilidad.errorPublicacion}
+                </p>
+              )}
+              {error && (
+                <p
+                  className="respuesta-proveedor__error"
+                  role="alert"
+                >
+                  {error}
                 </p>
               )}
               {eventoContabilidad.intentosPublicacion.length > 0 && (

@@ -14,6 +14,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.List;
 
 @Service
 public class CompromisoEntregaService {
@@ -26,6 +27,25 @@ public class CompromisoEntregaService {
             CompromisoEntregaRepository compromisoEntregaRepository) {
         this.ordenCompraRepository = ordenCompraRepository;
         this.compromisoEntregaRepository = compromisoEntregaRepository;
+    }
+
+    @Transactional(readOnly = true)
+    public List<CompromisoEntregaResponse> listarPorOrden(Long idOrden) {
+        if (idOrden == null || idOrden <= 0) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "El identificador de la orden no es válido");
+        }
+
+        OrdenCompra orden = ordenCompraRepository.findById(idOrden)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "La orden de compra no existe"));
+
+        return compromisoEntregaRepository.buscarPorIdOrden(orden.getIdOrden())
+                .stream()
+                .map(this::convertirAResponse)
+                .toList();
     }
 
     @Transactional
@@ -116,15 +136,23 @@ public class CompromisoEntregaService {
         CompromisoEntrega guardado =
                 compromisoEntregaRepository.saveAndFlush(compromiso);
 
+        return convertirAResponse(guardado);
+    }
+
+    private CompromisoEntregaResponse convertirAResponse(
+            CompromisoEntrega compromiso) {
+        DetalleOrdenCompra detalle = compromiso.getDetalleOrden();
+        OrdenCompra orden = detalle.getOrdenCompra();
+
         return new CompromisoEntregaResponse(
-                guardado.getIdCompromiso(),
+                compromiso.getIdCompromiso(),
                 orden.getIdOrden(),
                 detalle.getIdDetalle(),
                 detalle.getProductoId(),
-                guardado.getFechaEntrega(),
-                guardado.getCantidad(),
-                guardado.getEstado(),
-                guardado.getObservacion()
+                compromiso.getFechaEntrega(),
+                compromiso.getCantidad(),
+                compromiso.getEstado(),
+                compromiso.getObservacion()
         );
     }
 }

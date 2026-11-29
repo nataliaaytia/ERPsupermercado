@@ -1,4 +1,4 @@
-//natalia: scrum 526
+// natalia: scrum 526
 
 import type { OfertaProveedor } from "../requisicionesCotizaciones/tipos";
 import { calcularSaldosEntrega } from "./utilidadesSeguimientoEntregas";
@@ -22,7 +22,10 @@ export function calcularDemoras(
     hoy: string,
 ): DemoraEntrega[] {
     const proveedorPorOferta = new Map(
-        ofertas.map(oferta => [oferta.idOferta, oferta.proveedor.razonSocial]),
+        ofertas.map(oferta => [
+            oferta.idOferta,
+            oferta.proveedor.razonSocial,
+        ]),
     );
 
     const demoras: DemoraEntrega[] = [];
@@ -65,9 +68,13 @@ export function calcularDemoras(
 
                 aceptadasPorAplicar -= aceptadas;
 
-                const cantidadPendiente = compromiso.cantidad - aceptadas;
+                const cantidadPendiente =
+                    compromiso.cantidad - aceptadas;
 
-                if (compromiso.fechaEntrega >= hoy || cantidadPendiente <= 0) {
+                if (
+                    compromiso.fechaEntrega >= hoy ||
+                    cantidadPendiente <= 0
+                ) {
                     continue;
                 }
 
@@ -85,10 +92,11 @@ export function calcularDemoras(
         }
     }
 
-    return demoras.sort((a, b) =>
-        a.fechaEntrega.localeCompare(b.fechaEntrega) ||
-        a.idOrden - b.idOrden ||
-        a.idDetalle - b.idDetalle ||
-        a.idCompromiso - b.idCompromiso,
+    return demoras.sort(
+        (a, b) =>
+            a.fechaEntrega.localeCompare(b.fechaEntrega) ||
+            a.idOrden - b.idOrden ||
+            a.idDetalle - b.idDetalle ||
+            a.idCompromiso - b.idCompromiso,
     );
 }

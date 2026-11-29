@@ -1,13 +1,19 @@
-//natalia scrum 528
 export interface DetalleRecepcion {
     idDetalleOrden: number;
     cantidadRecibida: number;
+
+    // IDs que vienen de la base de datos para editar la recepción.
+    idDetalleRecepcion?: number;
+    productoId?: number;
 }
 
 export type EstadoRecepcion =
     | "Pendiente de inspección"
     | "En inspección"
-    | "Validada";
+    | "Validada"
+    | "Anulada"
+    | "Rechazada"
+    | "Rechazado por despacho";
 
 export interface CostoTransporte {
     importeCentavos: number;
@@ -22,6 +28,11 @@ export interface RecepcionRegistrada {
     documento: string;
     estado: EstadoRecepcion;
     detalles: DetalleRecepcion[];
+
+    almacen?: string;
+    observacion?: string;
+    inspeccionIniciada?: boolean;
+
     responsableCorreccion?: string;
     fechaCorreccion?: string;
     costoTransporte?: CostoTransporte;

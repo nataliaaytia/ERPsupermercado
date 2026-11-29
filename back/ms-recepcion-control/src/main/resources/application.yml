@@ -2,9 +2,9 @@ spring:
   application:
     name: ms-proveedores-catalogo
   datasource:
-    url: jdbc:postgresql://localhost:5432/bd_recepcion
+    url: jdbc:postgresql://localhost:5432/bd_ordenes
     username: postgres
-    password: 2005
+    password: Cacaroto1234
     driver-class-name: org.postgresql.Driver
   jpa:
     hibernate:

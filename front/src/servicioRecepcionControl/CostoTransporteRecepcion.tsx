@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import type { RecepcionValidada } from "../servicioOrdenesCompra/tipos";
 import { motivoBloqueoRecepcion } from "./registroRecepcion";
-import { guardarCostoTransporte } from "./registroCostoTransporte";
+import { guardarCostoTransporteApi } from "./registroCostoTransporte";
 import type { RecepcionRegistrada } from "./tiposRecepcion";
 
 interface Props {
@@ -25,40 +25,65 @@ export default function CostoTransporteRecepcion({
     const [comprobante, setComprobante] = useState("");
     const [error, setError] = useState("");
     const [mensaje, setMensaje] = useState("");
+    const [guardando, setGuardando] = useState(false);
+    const [costoActual, setCostoActual] = useState(
+        recepcion.costoTransporte,
+    );
 
-    const costo = recepcion.costoTransporte;
-    const bloqueo = motivoBloqueoRecepcion(recepcion, recepcionesValidadas);
+    useEffect(() => {
+        setCostoActual(recepcion.costoTransporte);
+    }, [recepcion.costoTransporte]);
+
+    const bloqueo = motivoBloqueoRecepcion(
+        recepcion,
+        recepcionesValidadas,
+    );
 
     function abrir() {
-        setImporte(costo ? formatearImporte(costo.importeCentavos) : "");
-        setConcepto(costo?.concepto ?? "");
-        setComprobante(costo?.comprobante ?? "");
+        setImporte(
+            costoActual
+                ? formatearImporte(costoActual.importeCentavos)
+                : "",
+        );
+        setConcepto(costoActual?.concepto ?? "");
+        setComprobante(costoActual?.comprobante ?? "");
         setError("");
         setMensaje("");
         setEditando(true);
     }
 
-    function guardar(evento: FormEvent<HTMLFormElement>) {
+    async function guardar(evento: FormEvent<HTMLFormElement>) {
         evento.preventDefault();
 
-        if (bloqueo) return;
+        if (bloqueo || guardando) {
+            return;
+        }
 
         setError("");
         setMensaje("");
+        setGuardando(true);
 
         try {
-            guardarCostoTransporte(recepcion.idRecepcion, {
-                importe,
-                concepto,
-                comprobante,
-            });
+            const costoGuardado = await guardarCostoTransporteApi(
+                recepcion.idRecepcion,
+                {
+                    importe,
+                    concepto,
+                    comprobante,
+                },
+            );
 
+            setCostoActual(costoGuardado);
             setEditando(false);
             setMensaje("Costo de transporte guardado.");
         } catch (fallo) {
             setError(
-                fallo instanceof Error ? fallo.message : "No se pudo guardar el costo.",
+                fallo instanceof Error
+                    ? fallo.message
+                    : "No se pudo guardar el costo.",
             );
+        } finally {
+            setGuardando(false);
         }
     }
 
@@ -66,32 +91,55 @@ export default function CostoTransporteRecepcion({
         <section className="ordenes-compra__tarjeta">
             <h2>Costo de transporte</h2>
 
-            {costo ? (
+            {costoActual ? (
                 <div>
                     <p>
-                        <strong>Importe:</strong> Bs {formatearImporte(costo.importeCentavos)}
+                        <strong>Importe:</strong>{" "}
+                        Bs {formatearImporte(costoActual.importeCentavos)}
                     </p>
-                    <p><strong>Concepto:</strong> {costo.concepto}</p>
-                    <p><strong>Comprobante:</strong> {costo.comprobante}</p>
+                    <p>
+                        <strong>Concepto:</strong>{" "}
+                        {costoActual.concepto}
+                    </p>
+                    <p>
+                        <strong>Comprobante:</strong>{" "}
+                        {costoActual.comprobante}
+                    </p>
                 </div>
             ) : (
-                <p>Todavía no se registró un costo de transporte.</p>
+                <p>
+                    Todavía no se registró un costo de transporte.
+                </p>
             )}
 
             {mensaje && (
-                <p className="ordenes-compra__exito" role="status">{mensaje}</p>
+                <p
+                    className="ordenes-compra__exito"
+                    role="status"
+                >
+                    {mensaje}
+                </p>
             )}
 
             {bloqueo ? (
-                <p>El costo de transporte está disponible solo para consulta.</p>
+                <p>
+                    El costo de transporte está disponible solo para
+                    consulta.
+                </p>
             ) : editando ? (
-                <form className="ordenes-compra__tarjeta" onSubmit={guardar} noValidate>
+                <form
+                    className="ordenes-compra__tarjeta"
+                    onSubmit={guardar}
+                    noValidate
+                >
                     <label className="ordenes-compra__campo">
                         Importe en bolivianos
                         <input
                             inputMode="decimal"
                             value={importe}
-                            onChange={evento => setImporte(evento.target.value)}
+                            onChange={evento =>
+                                setImporte(evento.target.value)
+                            }
                             placeholder="Ej. 150,50"
                             required
                         />
@@ -101,7 +149,10 @@ export default function CostoTransporteRecepcion({
                         Concepto
                         <input
                             value={concepto}
-                            onChange={evento => setConcepto(evento.target.value)}
+                            maxLength={255}
+                            onChange={evento =>
+                                setConcepto(evento.target.value)
+                            }
                             placeholder="Ej. Flete al almacén central"
                             required
                         />
@@ -111,26 +162,42 @@ export default function CostoTransporteRecepcion({
                         Referencia del comprobante
                         <input
                             value={comprobante}
-                            onChange={evento => setComprobante(evento.target.value)}
+                            maxLength={100}
+                            onChange={evento =>
+                                setComprobante(evento.target.value)
+                            }
                             placeholder="Ej. FACT-017"
                             required
                         />
                     </label>
 
                     {error && (
-                        <p className="ordenes-compra__error" role="alert">{error}</p>
+                        <p
+                            className="ordenes-compra__error"
+                            role="alert"
+                        >
+                            {error}
+                        </p>
                     )}
 
                     <div className="ordenes-compra__resumen">
-                        <button type="submit">Guardar costo</button>
-                        <button type="button" onClick={() => setEditando(false)}>
+                        <button type="submit" disabled={guardando}>
+                            {guardando ? "Guardando…" : "Guardar costo"}
+                        </button>
+                        <button
+                            type="button"
+                            disabled={guardando}
+                            onClick={() => setEditando(false)}
+                        >
                             Cancelar
                         </button>
                     </div>
                 </form>
             ) : (
                 <button type="button" onClick={abrir}>
-                    {costo ? "Editar costo de transporte" : "Registrar costo de transporte"}
+                    {costoActual
+                        ? "Editar costo de transporte"
+                        : "Registrar costo de transporte"}
                 </button>
             )}
         </section>

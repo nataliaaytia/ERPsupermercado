@@ -5,6 +5,9 @@ import type { RecepcionRegistrada } from "./tiposRecepcion";
 import type { DatosDiscrepancia } from "./tiposDiscrepancia";
 import "./FormularioDiscrepancia.css";
 
+const API_BASE =
+    import.meta.env.VITE_API_URL?.trim() || "http://localhost:8084/api";
+
 interface PropsFormularioDiscrepancia {
     recepciones: readonly RecepcionRegistrada[];
     ordenes: readonly OrdenCompra[];
@@ -51,6 +54,24 @@ export default function FormularioDiscrepancia({
     const erroresActivos = Object.values(errores).filter(
         (error): error is string => Boolean(error),
     );
+
+    function sincronizarDiscrepanciaConBackend(payload: {
+        idDetalle: number;
+        tipoDiferencia: string;
+        cantidad: number;
+        motivo: string;
+    }) {
+        void fetch(`${API_BASE.replace(/\/+$/, "")}/discrepancias`, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                Accept: "application/json",
+            },
+            body: JSON.stringify(payload),
+        }).catch(err =>
+            console.warn("No se pudo sincronizar discrepancia con Backend:", err),
+        );
+    }
 
     function enviar(evento: FormEvent<HTMLFormElement>) {
         evento.preventDefault();
@@ -109,12 +130,24 @@ export default function FormularioDiscrepancia({
         };
 
         if (tipo === "cantidad") {
+            sincronizarDiscrepanciaConBackend({
+                idDetalle: detalle.idDetalleOrden,
+                tipoDiferencia: "FALTANTE",
+                cantidad,
+                motivo: descripcionLimpia,
+            });
             onSubmit({
                 ...datosBase,
                 tipo,
                 cantidadDiscrepante: cantidad,
             });
         } else {
+            sincronizarDiscrepanciaConBackend({
+                idDetalle: detalle.idDetalleOrden,
+                tipoDiferencia: "PRODUCTO_INCORRECTO",
+                cantidad: detalle.cantidadRecibida > 0 ? detalle.cantidadRecibida : 1,
+                motivo: `Producto recibido: ${productoRecibido.trim()}. ${descripcionLimpia}`,
+            });
             onSubmit({
                 ...datosBase,
                 tipo,

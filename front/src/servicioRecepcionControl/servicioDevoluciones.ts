@@ -4,11 +4,25 @@ import {
 } from "../requisicionesCotizaciones/almacenCompras";
 import type { ResolucionDevolucion, TipoResolucionDevolucion } from "./tiposDevolucion";
 
+const API_BASE =
+    import.meta.env.VITE_API_URL?.trim() || "http://localhost:8084/api";
+
 export interface DatosResolucionDevolucion {
     idDevolucion: string;
     tipo: TipoResolucionDevolucion;
     evidencia: string;
     detalleCompromiso?: string;
+}
+
+interface PayloadDevolucionBackend {
+    idRecepcion: number;
+    idDetalle: number;
+    proveedorId: number;
+    cantidadDevolver: number;
+    motivo: string;
+    tipoResolucion: string;
+    evidencia: string;
+    observacion: string | null;
 }
 
 function idDevolucion(idRecepcion: number, idDetalleOrden: number): string {
@@ -90,6 +104,8 @@ export function registrarResolucionDevolucion(
         );
     }
 
+    let payloadBackend: PayloadDevolucionBackend | null = null;
+
     actualizarCompras(actual => {
         if (
             actual.resolucionesDevoluciones.some(
@@ -118,6 +134,18 @@ export function registrarResolucionDevolucion(
                 : {}),
         };
 
+        payloadBackend = {
+            idRecepcion: devolucion.idRecepcion,
+            idDetalle: devolucion.idDetalleOrden,
+            proveedorId: 501,
+            cantidadDevolver: devolucion.cantidadDevuelta,
+            motivo: `Devolución de ${devolucion.cantidadDevuelta} unidades de ${devolucion.producto}`,
+            tipoResolucion:
+                datos.tipo === "retiro" ? "RETIRO" : "COMPROMISO_REPOSICION",
+            evidencia,
+            observacion: detalleCompromiso ?? null,
+        };
+
         return {
             ...actual,
             resolucionesDevoluciones: [
@@ -126,4 +154,50 @@ export function registrarResolucionDevolucion(
             ],
         };
     });
+
+    if (payloadBackend !== null) {
+        const datosEnvio: PayloadDevolucionBackend = payloadBackend;
+        void (async () => {
+            try {
+                const respCrear = await fetch(
+                    `${API_BASE.replace(/\/+$/, "")}/devoluciones`,
+                    {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json",
+                            Accept: "application/json",
+                        },
+                        body: JSON.stringify({
+                            idRecepcion: datosEnvio.idRecepcion,
+                            idDetalle: datosEnvio.idDetalle,
+                            proveedorId: datosEnvio.proveedorId,
+                            cantidadDevolver: datosEnvio.cantidadDevolver,
+                            motivo: datosEnvio.motivo,
+                        }),
+                    },
+                );
+                const creada = await respCrear.json().catch(() => null);
+                const idDevolucionReal = creada?.idDevolucion ?? 1;
+
+                await fetch(
+                    `${API_BASE.replace(/\/+$/, "")}/devoluciones/resolver`,
+                    {
+                        method: "PATCH",
+                        headers: {
+                            "Content-Type": "application/json",
+                            Accept: "application/json",
+                        },
+                        body: JSON.stringify({
+                            idDevolucion: idDevolucionReal,
+                            tipoResolucion: datosEnvio.tipoResolucion,
+                            evidencia: datosEnvio.evidencia,
+                            observacion: datosEnvio.observacion,
+                        }),
+                    },
+                );
+            } catch (err) {
+                console.warn("No se pudo sincronizar devolución con Backend:", err);
+            }
+        })();
+    }
 }
