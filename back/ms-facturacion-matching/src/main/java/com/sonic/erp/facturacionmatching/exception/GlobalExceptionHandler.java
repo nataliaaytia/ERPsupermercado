@@ -5,15 +5,18 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import com.sonic.erp.facturacionmatching.repository.FacturaProveedorRepository;
+import lombok.RequiredArgsConstructor;
+import java.util.LinkedHashMap;
 
 import java.time.LocalDateTime;
 import java.util.Map;
 
 @RestControllerAdvice
+@RequiredArgsConstructor
 public class GlobalExceptionHandler {
 
-    public GlobalExceptionHandler() {
-    }
+    private final FacturaProveedorRepository facturas;
 
     @ExceptionHandler(NegocioException.class)
     public ResponseEntity handleNegocio(NegocioException ex) {
@@ -36,4 +39,27 @@ public class GlobalExceptionHandler {
                 "error", msg
         ));
     }
-}
+
+    @ExceptionHandler(FacturaDuplicadaException.class)
+    public ResponseEntity<Map<String, Object>> handleFacturaDuplicada(
+            FacturaDuplicadaException ex
+    ) {
+        var existente = facturas.buscarPorProveedorYNumeroNormalizado(
+                ex.getIdProveedor(), ex.getNumeroFactura());
+
+        if (existente.isEmpty()) {
+            return ResponseEntity.internalServerError().body(Map.of(
+                    "status", 500,
+                    "error", "No se pudo registrar la factura."
+            ));
+        }
+
+        var factura = existente.get();
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of(
+                "status", 409,
+                "codigo", "FACTURA_DUPLICADA",
+                "error", ex.getMessage(),
+                "idFacturaExistente", factura.getIdFactura(),
+                "numeroFacturaExistente", factura.getNumero()
+        ));
+    }}
