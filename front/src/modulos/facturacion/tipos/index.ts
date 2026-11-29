@@ -60,6 +60,20 @@ export interface EvaluacionMatching {
   resultado: ResultadoMatching;
 }
 
+/** SCRUM-680: devolución de una versión observada para su corrección. */
+export interface DevolucionFactura {
+  /** Versión devuelta: no puede aprobarse. */
+  version: number;
+  motivo: string;
+  /** Diferencias del resultado observado que requieren atención. */
+  diferencias: string[];
+  /** Intento de matching en el que se basó la devolución. */
+  intentoMatching?: number;
+  usuario: string;
+  rol: string;
+  fecha: string;
+}
+
 /** Constancia local de remisión de una versión concreta. */
 export interface RemisionMatching {
   referencia: string;
@@ -95,6 +109,8 @@ export interface Factura {
   resultadoMatching?: ResultadoMatching;
   /** SCRUM-678: todas las evaluaciones de matching, de la más antigua a la más reciente. */
   historialMatching?: EvaluacionMatching[];
+  /** SCRUM-680: devoluciones para corrección, de la más antigua a la más reciente. */
+  devoluciones?: DevolucionFactura[];
   fechaVencimiento?: string;
   fechaEnvioPagos?: string;
 }

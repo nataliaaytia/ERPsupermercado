@@ -16,6 +16,7 @@ import DiferenciasProductoCantidad from '../componentes/DiferenciasProductoCanti
 import { validarImportesFactura } from '../servicios/importesFactura';
 import type { DatosRegistroFactura, Factura } from '../tipos';
 import './RegistrarFactura.css';
+import { ObservacionDevolucion } from '../componentes/DevolucionFactura';
 
 interface LineaFormulario {
   cantidad: string;
@@ -180,6 +181,12 @@ function FormularioFactura({ orden, factura }: { orden: OrdenCompra; factura?: F
         <h2>Factura de {proveedor?.razonSocial ?? 'proveedor'} · {orden.numero}</h2>
         <span className="etiqueta etiqueta--info">{factura ? `Corrección · Versión ${versionInicial} → ${versionInicial + 1}` : 'Borrador · Versión 1'}</span>
       </header>
+      {factura?.devoluciones?.length ? (
+        <ObservacionDevolucion
+          devolucion={factura.devoluciones[factura.devoluciones.length - 1]}
+          titulo="Lo que hay que corregir"
+        />
+      ) : null}
       <p className="texto-secundario">{factura ? 'Corrige los datos del documento. La versión anterior se conservará al guardar los cambios válidos.' : 'Almacenamiento local: los borradores se guardan en este navegador.'}</p>
       <div className="factura-registro__campos">
         <label className="campo">

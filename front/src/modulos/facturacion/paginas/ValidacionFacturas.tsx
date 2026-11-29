@@ -29,6 +29,9 @@ import DiferenciasProductoCantidad from '../componentes/DiferenciasProductoCanti
 import DetalleFactura from '../componentes/DetalleFactura';
 import HistorialMatching from '../componentes/HistorialMatching';
 import { estadoReevaluacion, historialDe } from '../servicios/historialMatching';
+import { useSesion } from '../../../contexto/SesionContext';
+import { esDevolvible, puedeDevolver, versionDevuelta } from '../servicios/devolucionFactura';
+import { FormularioDevolucion, HistorialDevoluciones, ObservacionDevolucion } from '../componentes/DevolucionFactura';
 import { validarImportesFactura } from '../servicios/importesFactura';
 
 import {
@@ -209,6 +212,9 @@ function DiferenciasProductoFactura({
 export default function ValidacionFacturas() {
   const compras = useCompras();
   const navegar = useNavigate();
+  const { usuario } = useSesion();
+  // SCRUM-680: factura con el formulario de devolución abierto.
+  const [idDevolucion, setIdDevolucion] = useState<number | null>(null);
 
   const { facturas, ordenes } = compras;
 
@@ -375,6 +381,8 @@ export default function ValidacionFacturas() {
         // SCRUM-678: si ya se evaluó, se ofrece repetir cuando hubo una corrección o cambió una recepción.
         const reevaluacion = estadoReevaluacion(compras, factura);
         const historialMatching = historialDe(factura);
+        const devolucionVigente = versionDevuelta(factura);
+        const ultimaDevolucion = factura.devoluciones?.[factura.devoluciones.length - 1];
 
         return (
           <article
@@ -587,6 +595,19 @@ export default function ValidacionFacturas() {
                 </button>
               )}
 
+              {esDevolvible(factura) && puedeDevolver(usuario?.rol) && (
+                <button
+                  type="button"
+                  className="btn-secundario"
+                  aria-expanded={idDevolucion === factura.idFactura}
+                  onClick={() =>
+                    setIdDevolucion(idDevolucion === factura.idFactura ? null : factura.idFactura)
+                  }
+                >
+                  Devolver para corrección
+                </button>
+              )}
+
               {factura.estado === 'Con inconsistencias' && (
                 <button
                   type="button"
@@ -665,6 +686,26 @@ export default function ValidacionFacturas() {
                 </section>
               )}
 
+            {idDevolucion === factura.idFactura && usuario && esDevolvible(factura) && (
+              <FormularioDevolucion
+                factura={factura}
+                usuario={usuario.nombre}
+                rol={usuario.rol}
+                onCerrar={() => setIdDevolucion(null)}
+              />
+            )}
+
+            {devolucionVigente && (
+              <ObservacionDevolucion devolucion={devolucionVigente} />
+            )}
+
+            {!devolucionVigente && ultimaDevolucion && (factura.estado === 'Borrador' || factura.estado === 'Registrada') && (
+              <ObservacionDevolucion
+                devolucion={ultimaDevolucion}
+                titulo={`Corrige lo observado en la versión ${ultimaDevolucion.version}`}
+              />
+            )}
+
             {reevaluacion.evaluable && !reevaluacion.primera && (
               <p
                 className={
@@ -682,6 +723,10 @@ export default function ValidacionFacturas() {
 
             {abierta && (
               <DetalleMatching factura={factura} />
+            )}
+
+            {abierta && (
+              <HistorialDevoluciones devoluciones={factura.devoluciones ?? []} />
             )}
 
             {abierta && (
