@@ -43,7 +43,7 @@
 
 .factura-registro__tabla table {
   width: 100%;
-  min-width: 900px;
+  min-width: 1000px;
 }
 
 .factura-registro__tabla input {
@@ -286,4 +286,34 @@
   .factura-registro__modal-acciones button {
     width: 100%;
   }
+}
+
+/* Validación aritmética independiente del matching */
+.factura-registro__validacion {
+  display: grid;
+  gap: 0.4rem;
+  padding: 0.85rem;
+  margin-top: 0.7rem;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  color: var(--text-primary);
+}
+
+.factura-registro__validacion--ok {
+  border-color: var(--success);
+  background: color-mix(in srgb, var(--success) 8%, transparent);
+}
+
+.factura-registro__validacion--error {
+  border-color: var(--warning);
+  background: color-mix(in srgb, var(--warning) 8%, transparent);
+}
+
+.factura-registro__validacion ul {
+  margin: 0;
+  padding-left: 1.2rem;
+}
+
+.factura-registro__validacion small {
+  color: var(--text-secondary);
 }

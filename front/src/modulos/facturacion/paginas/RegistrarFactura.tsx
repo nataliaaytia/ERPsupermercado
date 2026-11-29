@@ -11,6 +11,7 @@ import { conciliarConRecepciones } from '../servicios/conciliacionRecepciones';
 import ConciliacionRecepciones from '../componentes/ConciliacionRecepciones';
 import { analizarDiferenciasPrecio } from '../servicios/diferenciasPrecio';
 import DiferenciasPrecio from '../componentes/DiferenciasPrecio';
+import { validarImportesFactura } from '../servicios/importesFactura';
 import './RegistrarFactura.css';
 
 interface LineaFormulario {
@@ -18,6 +19,7 @@ interface LineaFormulario {
   precioUnitario: string;
   descuento: string;
   descuentoManual: boolean;
+  impuestoAdicional: string;
 }
 
 function descuentoSugerido(linea: LineaFacturable, cantidad: number): string {
@@ -31,6 +33,7 @@ function valoresIniciales(linea: LineaFacturable, usarRecepcion: boolean): Linea
     precioUnitario: String(redondear(linea.precioLista)),
     descuento: descuentoSugerido(linea, cantidad),
     descuentoManual: false,
+    impuestoAdicional: '0',
   };
 }
 
@@ -73,16 +76,21 @@ function FormularioFactura({ orden }: { orden: OrdenCompra }) {
   const importes = lineas.map((linea) => {
     const valor = valores[linea.idDetalleOrden];
     const cantidad = Number(valor?.cantidad || 0);
-    const calculado = calcularImportesLinea(cantidad, Number(valor?.precioUnitario || 0), Number(valor?.descuento || 0));
+    const calculado = calcularImportesLinea(cantidad, Number(valor?.precioUnitario || 0), Number(valor?.descuento || 0), Number(valor?.impuestoAdicional || 0));
     return { linea, valor, cantidad, calculado, esperado: importeOrden(linea, cantidad) };
   });
-  const subtotalBruto = redondear(importes.reduce((suma, item) => suma + (item.calculado?.bruto ?? 0), 0));
-  const descuentos = redondear(importes.reduce((suma, item) => suma + (item.calculado?.descuento ?? 0), 0));
-  const total = redondear(importes.reduce((suma, item) => suma + (item.calculado?.subtotal ?? 0), 0));
+  const declarado = totalDeclarado.trim() ? Number(totalDeclarado) : undefined;
+  const validacion = validarImportesFactura(importes.filter((item) => item.valor?.cantidad.trim()).map((item) => ({
+    descripcion: item.linea.descripcion,
+    cantidad: item.cantidad,
+    precioUnitario: Number(item.valor.precioUnitario || 0),
+    descuento: Number(item.valor.descuento || 0),
+    impuestoAdicional: Number(item.valor.impuestoAdicional || 0),
+    subtotal: item.calculado?.subtotal ?? 0,
+  })), declarado);
+  const { bruto: subtotalBruto, descuentos, impuestos, total, diferencia: diferenciaDeclarada } = validacion;
   const esperado = redondear(importes.reduce((suma, item) => suma + item.esperado, 0));
-  const diferencia = redondear(total - esperado);
-  const declarado = totalDeclarado.trim() ? Number(totalDeclarado) : null;
-  const diferenciaDeclarada = declarado !== null && Number.isFinite(declarado) ? redondear(declarado - total) : null;
+  const diferencia = redondear(total - impuestos - esperado);
 
   // La conciliación informa al usuario, pero no bloquea el guardado del borrador.
   const conciliacion = conciliarConRecepciones(
@@ -101,7 +109,7 @@ function FormularioFactura({ orden }: { orden: OrdenCompra }) {
     })),
   );
 
-  const cambiar = (linea: LineaFacturable, campo: 'cantidad' | 'precioUnitario' | 'descuento', valor: string) => {
+  const cambiar = (linea: LineaFacturable, campo: 'cantidad' | 'precioUnitario' | 'descuento' | 'impuestoAdicional', valor: string) => {
     setValores((actuales) => {
       const anterior = actuales[linea.idDetalleOrden] ?? valoresIniciales(linea, true);
       const siguiente = { ...anterior, [campo]: valor };
@@ -128,7 +136,7 @@ function FormularioFactura({ orden }: { orden: OrdenCompra }) {
         fechaEmision,
         condicionPago,
         moneda: 'BOB',
-        detalles: Object.entries(valores).map(([id, valor]) => ({ idDetalleOrden: Number(id), cantidad: valor.cantidad, precioUnitario: valor.precioUnitario, descuento: valor.descuento })),
+        detalles: Object.entries(valores).map(([id, valor]) => ({ idDetalleOrden: Number(id), cantidad: valor.cantidad, precioUnitario: valor.precioUnitario, descuento: valor.descuento, impuestoAdicional: valor.impuestoAdicional })),
       });
       navegar('/facturacion/validacion');
     } catch (fallo) {
@@ -193,14 +201,14 @@ function FormularioFactura({ orden }: { orden: OrdenCompra }) {
             setValores(Object.fromEntries(lineas.map((linea) => [linea.idDetalleOrden, valoresIniciales(linea, usarRecepcion)])));
           }}>Restablecer valores de la orden</button>
         </div>
-        <p className="texto-secundario">Los valores se proponen desde la orden y las recepciones disponibles. Ajusta únicamente lo que figure distinto en la factura del proveedor. Deja vacía la cantidad de productos no incluidos.</p>
+        <p className="texto-secundario">Los valores se proponen desde la orden y las recepciones disponibles. Ajusta únicamente lo que figure distinto en la factura del proveedor. Deja vacía la cantidad de productos no incluidos. Registra solo impuestos adicionales que no estén incluidos en el precio; de lo contrario, deja 0.</p>
         <div className="tabla-contenedor factura-registro__tabla">
           <table>
             <thead>
               <tr>
                 <th>Producto</th><th>Ordenadas</th><th>Aceptadas</th><th>Ya facturadas</th>
                 <th>Precio acordado (neto)</th><th>Cantidad facturada</th><th>Precio factura (Bs)</th>
-                <th>Descuento línea (Bs)</th><th>Subtotal (Bs)</th>
+                <th>Descuento línea (Bs)</th><th>Impuesto adicional (Bs)</th><th>Total línea (Bs)</th>
               </tr>
             </thead>
             <tbody>
@@ -212,7 +220,8 @@ function FormularioFactura({ orden }: { orden: OrdenCompra }) {
                   <td><input type="number" min="1" step="1" aria-label={`Cantidad facturada de ${linea.descripcion}`} value={valor?.cantidad ?? ''} onChange={(e) => cambiar(linea, 'cantidad', e.target.value)} /></td>
                   <td><input type="number" min="0.01" step="0.01" aria-label={`Precio unitario de ${linea.descripcion}`} value={valor?.precioUnitario ?? ''} onChange={(e) => cambiar(linea, 'precioUnitario', e.target.value)} /></td>
                   <td><input type="number" min="0" step="0.01" aria-label={`Descuento de ${linea.descripcion}`} value={valor?.descuento ?? '0'} onChange={(e) => cambiar(linea, 'descuento', e.target.value)} /></td>
-                  <td><strong>{moneda(calculado?.subtotal ?? 0)}</strong>{valor?.cantidad && !calculado && <small className="factura-registro__error">Revisa los importes</small>}</td>
+                  <td><input type="number" min="0" step="0.01" aria-label={`Impuesto adicional de ${linea.descripcion}`} value={valor?.impuestoAdicional ?? '0'} onChange={(e) => cambiar(linea, 'impuestoAdicional', e.target.value)} /></td>
+                  <td><strong>{moneda(calculado?.total ?? 0)}</strong>{valor?.cantidad && !calculado && <small className="factura-registro__error">Revisa los importes</small>}</td>
                 </tr>
               ))}
             </tbody>
@@ -244,13 +253,19 @@ function FormularioFactura({ orden }: { orden: OrdenCompra }) {
             <input type="number" min="0.01" step="0.01" placeholder="Ej. 697,50" value={totalDeclarado} onChange={(e) => setTotalDeclarado(e.target.value)} />
           </label>
           <p className="texto-secundario">Copia el total del documento. Puedes dejarlo pendiente en el borrador.</p>
-          {diferenciaDeclarada !== null && <p className={`alerta ${diferenciaDeclarada === 0 ? 'alerta--exito' : 'alerta--advertencia'}`} role="status">{diferenciaDeclarada === 0 ? 'El total declarado coincide con el cálculo.' : `Diferencia de captura: ${moneda(diferenciaDeclarada)}. Revisa antes de remitir.`}</p>}
+          <div className={`factura-registro__validacion ${validacion.conforme ? 'factura-registro__validacion--ok' : 'factura-registro__validacion--error'}`} role="status">
+            <strong>{validacion.conforme ? 'Importes conformes' : 'Importes pendientes de corrección'}</strong>
+            {diferenciaDeclarada !== null && <span>Diferencia declarada − calculada: {moneda(diferenciaDeclarada)}</span>}
+            {!validacion.conforme && <ul>{validacion.errores.map((mensaje, i) => <li key={i}>{mensaje}</li>)}</ul>}
+            <small>{validacion.conforme ? 'Validación aritmética correcta; todavía no se ejecutó matching.' : 'El borrador no está listo para remitir a matching.'}</small>
+          </div>
         </div>
         <dl className="factura-registro__resumen">
           <div><dt>Importe esperado (orden)</dt><dd>{moneda(esperado)}</dd></div>
           <div><dt>Subtotal bruto</dt><dd>{moneda(subtotalBruto)}</dd></div>
           <div><dt>Descuentos</dt><dd>− {moneda(descuentos)}</dd></div>
-          <div><dt>Diferencia frente a la orden</dt><dd className={diferencia === 0 ? '' : 'factura-registro__advertencia'}>{moneda(diferencia)}</dd></div>
+          <div><dt>Impuestos adicionales</dt><dd>+ {moneda(impuestos)}</dd></div>
+          <div><dt>Diferencia frente a la orden (sin impuestos adicionales)</dt><dd className={diferencia === 0 ? '' : 'factura-registro__advertencia'}>{moneda(diferencia)}</dd></div>
           <div className="factura-registro__total"><dt>Total calculado</dt><dd>{moneda(total)}</dd></div>
         </dl>
       </section>

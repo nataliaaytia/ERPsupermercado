@@ -6,6 +6,8 @@ import { actualizarCompras, obtenerCompras, siguienteId, type EstadoCompartido }
 import { catalogos } from '../../../config/catalogos';
 import { fechaHoy, sumarDias } from '../../../utilidades/fechas';
 import { redondear } from '../../../utilidades/formato';
+import { calcularImportesLinea, validarImportesFactura } from './importesFactura';
+export { calcularImportesLinea } from './importesFactura';
 import type { OrdenCompra } from '../../ordenesCompra/tipos';
 import type { DatosRegistroFactura, DetalleFactura, Factura, LineaMatching, ResultadoMatching } from '../tipos';
 
@@ -22,19 +24,6 @@ export interface LineaFacturable {
   precioUnitario: number;
   precioLista: number;
   subtotalOrden: number;
-}
-
-/** Calcula los importes de una línea en centavos para que la vista y el guardado coincidan. */
-export function calcularImportesLinea(cantidad: number, precio: number, descuento: number) {
-  if (!Number.isSafeInteger(cantidad) || cantidad <= 0 || !Number.isFinite(precio) || precio <= 0 ||
-      !Number.isFinite(descuento) || descuento < 0) return null;
-  const precioCentavos = Math.round(precio * 100);
-  const descuentoCentavos = Math.round(descuento * 100);
-  const brutoCentavos = cantidad * precioCentavos;
-  if (Math.abs(precio - precioCentavos / 100) > 1e-8 || Math.abs(descuento - descuentoCentavos / 100) > 1e-8 ||
-      !Number.isSafeInteger(brutoCentavos) || !Number.isSafeInteger(descuentoCentavos) ||
-      precioCentavos <= 0 || descuentoCentavos > brutoCentavos) return null;
-  return { bruto: brutoCentavos / 100, descuento: descuentoCentavos / 100, subtotal: (brutoCentavos - descuentoCentavos) / 100 };
 }
 
 /** Importe neto de referencia proporcional a la cantidad de la factura. */
@@ -192,18 +181,22 @@ export function registrarFactura(datos: DatosRegistroFactura): Factura {
         throw new Error(`El precio de ${linea.producto.descripcion} admite hasta dos decimales.`);
       }
       const descuento = Number(detalle.descuento?.trim() || '0');
-      const importes = calcularImportesLinea(cantidad, precioRedondeado, descuento);
-      if (!importes) throw new Error(`Descuento o importe no válido para ${linea.producto.descripcion}.`);
+      const impuesto = Number(detalle.impuestoAdicional?.trim() || '0');
+      const importes = calcularImportesLinea(cantidad, precioRedondeado, descuento, impuesto);
+      if (!importes) throw new Error(`Descuento, impuesto o importe no válido para ${linea.producto.descripcion}.`);
       return {
         idDetalleOrden: linea.idDetalle,
         descripcion: linea.producto.descripcion,
         cantidad,
         precioUnitario: precioRedondeado,
         descuento: importes.descuento,
+        impuestoAdicional: importes.impuesto,
         subtotal: importes.subtotal,
       };
     });
   if (detalles.length === 0) throw new Error('Ingresa al menos una línea facturada.');
+
+  const importes = validarImportesFactura(detalles, totalDeclarado);
 
   // La conciliación se exige para la revisión, no para capturar un borrador.
   const factura: Factura = {
@@ -220,12 +213,13 @@ export function registrarFactura(datos: DatosRegistroFactura): Factura {
     moneda: 'BOB',
     version: 1,
     detalles,
-    subtotalBruto: redondear(detalles.reduce((total, detalle) => total + redondear(detalle.cantidad * detalle.precioUnitario), 0)),
-    descuentoTotal: redondear(detalles.reduce((total, detalle) => total + (detalle.descuento ?? 0), 0)),
-    total: redondear(detalles.reduce((total, detalle) => total + detalle.subtotal, 0)),
+    subtotalBruto: importes.bruto,
+    descuentoTotal: importes.descuentos,
+    impuestoTotal: importes.impuestos,
+    total: importes.total,
     estado: 'Borrador',
   };
-  if (![factura.total, factura.subtotalBruto, factura.descuentoTotal].every((valor) => valor !== undefined && Number.isSafeInteger(Math.round(valor * 100))) || factura.total <= 0) throw new Error('El total debe ser positivo y estar dentro del rango admitido.');
+  if (![factura.total, factura.subtotalBruto, factura.descuentoTotal, factura.impuestoTotal].every((valor) => valor !== undefined && Number.isSafeInteger(Math.round(valor * 100))) || factura.total <= 0) throw new Error('El total debe ser positivo y estar dentro del rango admitido.');
   actualizarCompras((actual) => {
     // Repite la comprobación al guardar, sin depender de la alerta visual.
     verificarFacturaDuplicada(actual, proveedor.idProveedor, numero);

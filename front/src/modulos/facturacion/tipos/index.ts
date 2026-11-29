@@ -13,6 +13,8 @@ export interface DetalleFactura {
   precioUnitario: number;
   /** Importe de descuento aplicado a toda la línea, en Bs. */
   descuento?: number;
+  /** Impuesto adicional no incluido en el precio, en Bs. */
+  impuestoAdicional?: number;
   subtotal: number;
 }
 
@@ -54,6 +56,7 @@ export interface Factura {
   detalles: DetalleFactura[];
   subtotalBruto?: number;
   descuentoTotal?: number;
+  impuestoTotal?: number;
   totalDeclarado?: number;
   total: number;
   estado: EstadoFactura;
@@ -69,5 +72,5 @@ export interface DatosRegistroFactura {
   fechaEmision: string;
   condicionPago: string;
   moneda?: 'BOB';
-  detalles: { idDetalleOrden: number; cantidad: string; precioUnitario: string; descuento?: string }[];
+  detalles: { idDetalleOrden: number; cantidad: string; precioUnitario: string; descuento?: string; impuestoAdicional?: string }[];
 }
