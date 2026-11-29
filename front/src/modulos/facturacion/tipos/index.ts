@@ -74,6 +74,21 @@ export interface DevolucionFactura {
   fecha: string;
 }
 
+/** SCRUM-681: aprobación trazable de una versión con matching conforme. */
+export interface AprobacionFactura {
+  /** Referencia de solo lectura para Facturación. */
+  referencia: string;
+  version: number;
+  /** Intento de matching conforme en el que se basó la aprobación. */
+  intentoMatching: number;
+  referenciaRemision?: string;
+  total: number;
+  comentario?: string;
+  usuario: string;
+  rol: string;
+  fecha: string;
+}
+
 /** Constancia local de remisión de una versión concreta. */
 export interface RemisionMatching {
   referencia: string;
@@ -111,6 +126,8 @@ export interface Factura {
   historialMatching?: EvaluacionMatching[];
   /** SCRUM-680: devoluciones para corrección, de la más antigua a la más reciente. */
   devoluciones?: DevolucionFactura[];
+  /** SCRUM-681: aprobaciones registradas, de la más antigua a la más reciente. */
+  aprobaciones?: AprobacionFactura[];
   fechaVencimiento?: string;
   fechaEnvioPagos?: string;
 }

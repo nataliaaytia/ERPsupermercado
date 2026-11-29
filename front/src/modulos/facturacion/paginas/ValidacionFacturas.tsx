@@ -32,6 +32,8 @@ import { estadoReevaluacion, historialDe } from '../servicios/historialMatching'
 import { useSesion } from '../../../contexto/SesionContext';
 import { esDevolvible, puedeDevolver, versionDevuelta } from '../servicios/devolucionFactura';
 import { FormularioDevolucion, HistorialDevoluciones, ObservacionDevolucion } from '../componentes/DevolucionFactura';
+import { aprobacionVigente, estadoAprobacion, puedeAprobar } from '../servicios/aprobacionFactura';
+import { ConfirmacionAprobacion, ConstanciaAprobacion } from '../componentes/AprobacionFactura';
 import { validarImportesFactura } from '../servicios/importesFactura';
 
 import {
@@ -215,6 +217,8 @@ export default function ValidacionFacturas() {
   const { usuario } = useSesion();
   // SCRUM-680: factura con el formulario de devolución abierto.
   const [idDevolucion, setIdDevolucion] = useState<number | null>(null);
+  // SCRUM-681: factura con la confirmación de aprobación abierta.
+  const [idAprobacion, setIdAprobacion] = useState<number | null>(null);
 
   const { facturas, ordenes } = compras;
 
@@ -383,6 +387,9 @@ export default function ValidacionFacturas() {
         const historialMatching = historialDe(factura);
         const devolucionVigente = versionDevuelta(factura);
         const ultimaDevolucion = factura.devoluciones?.[factura.devoluciones.length - 1];
+        const aprobacion = aprobacionVigente(factura);
+        const ultimaAprobacion = factura.aprobaciones?.[factura.aprobaciones.length - 1];
+        const aprobacionPosible = estadoAprobacion(compras, factura);
 
         return (
           <article
@@ -406,7 +413,9 @@ export default function ValidacionFacturas() {
                 {factura.estado === 'Registrada' &&
                 factura.remisionMatching
                   ? 'Remitida a matching'
-                  : factura.estado}
+                  : factura.estado === 'Validada' && aprobacion
+                    ? 'Aprobada'
+                    : factura.estado}
               </span>
             </header>
 
@@ -584,7 +593,20 @@ export default function ValidacionFacturas() {
                 </button>
               )}
 
-              {factura.estado === 'Validada' && (
+              {factura.estado === 'Validada' && !aprobacion && puedeAprobar(usuario?.rol) && (
+                <button
+                  type="button"
+                  disabled={!aprobacionPosible.aprobable}
+                  aria-expanded={idAprobacion === factura.idFactura}
+                  onClick={() =>
+                    setIdAprobacion(idAprobacion === factura.idFactura ? null : factura.idFactura)
+                  }
+                >
+                  Aprobar factura
+                </button>
+              )}
+
+              {factura.estado === 'Validada' && aprobacion && (
                 <button
                   type="button"
                   onClick={() =>
@@ -697,6 +719,29 @@ export default function ValidacionFacturas() {
 
             {devolucionVigente && (
               <ObservacionDevolucion devolucion={devolucionVigente} />
+            )}
+
+            {factura.estado === 'Validada' && !aprobacion && (
+              <p className="texto-secundario" role="status">
+                {aprobacionPosible.aprobable
+                  ? 'Matching conforme: pendiente de aprobación del jefe de compras.'
+                  : aprobacionPosible.motivo}
+              </p>
+            )}
+
+            {idAprobacion === factura.idFactura && usuario && aprobacionPosible.aprobable && (
+              <ConfirmacionAprobacion
+                factura={factura}
+                usuario={usuario.nombre}
+                rol={usuario.rol}
+                onCerrar={() => setIdAprobacion(null)}
+              />
+            )}
+
+            {aprobacion ? (
+              <ConstanciaAprobacion aprobacion={aprobacion} vigente />
+            ) : (
+              ultimaAprobacion && <ConstanciaAprobacion aprobacion={ultimaAprobacion} vigente={false} />
             )}
 
             {!devolucionVigente && ultimaDevolucion && (factura.estado === 'Borrador' || factura.estado === 'Registrada') && (

@@ -17,6 +17,7 @@ import {
 } from './importesFactura';
 import { historialDe, registrarEvaluacion } from './historialMatching';
 import { puedeAprobarse } from './devolucionFactura';
+import { aprobacionVigente } from './aprobacionFactura';
 
 export { calcularImportesLinea } from './importesFactura';
 
@@ -585,6 +586,8 @@ function guardarFactura(
     historialMatching: anterior ? historialDe(anterior) : undefined,
     // SCRUM-680: las devoluciones (y su observación) se conservan en la nueva versión.
     devoluciones: anterior?.devoluciones,
+    // SCRUM-681: las aprobaciones anteriores quedan como historial (no valen para la nueva versión).
+    aprobaciones: anterior?.aprobaciones,
 
     detalles,
     subtotalBruto: importes.bruto,
@@ -983,6 +986,11 @@ export function enviarAPagos(idFactura: number): void {
 
       if (!puedeAprobarse(factura)) {
         throw new Error('Esta versión fue devuelta para corrección y no puede aprobarse.');
+      }
+
+      // SCRUM-681: solo la versión aprobada pasa al procesamiento financiero.
+      if (!aprobacionVigente(factura)) {
+        throw new Error('El jefe de compras debe aprobar esta versión antes de enviarla a pagos.');
       }
 
       return {
