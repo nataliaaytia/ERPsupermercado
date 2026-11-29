@@ -14,5 +14,8 @@ public interface NotaCreditoRepository extends JpaRepository<NotaCredito, Long> 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT n FROM NotaCredito n WHERE n.idNota = :id")
     Optional<NotaCredito> findByIdForUpdate(@Param("id") Long id);
+
     List<NotaCredito> findByFacturaIdFactura(Long idFactura);
+
+    boolean existsByIdProveedorAndNumeroIgnoreCase(Long idProveedor, String numero);
 }

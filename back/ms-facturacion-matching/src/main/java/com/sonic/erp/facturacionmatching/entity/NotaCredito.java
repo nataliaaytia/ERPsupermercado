@@ -11,6 +11,7 @@ import java.time.LocalDate;
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
+@Builder
 public class NotaCredito {
 
     @Id
@@ -21,6 +22,13 @@ public class NotaCredito {
     @JoinColumn(name = "id_factura", nullable = false)
     private FacturaProveedor factura;
 
+    @Column(name = "id_proveedor", nullable = false)
+    private Long idProveedor;
+
+    @Column(name = "id_devolucion")
+    private Long idDevolucion;
+
+    @Column(nullable = false)
     private String numero;
 
     @Column(nullable = false)
@@ -29,8 +37,9 @@ public class NotaCredito {
     @Column(length = 1000)
     private String motivo;
 
-    @Column(precision = 18, scale = 2)
+    @Column(nullable = false, precision = 18, scale = 2)
     private BigDecimal monto;
 
+    @Column(nullable = false)
     private String estado;
 }
