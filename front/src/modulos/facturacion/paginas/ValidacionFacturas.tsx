@@ -14,7 +14,6 @@ import {
   precioNetoFacturado,
   rechazarFactura,
   remitirFactura,
-  validarFactura,
 } from '../servicios/facturas';
 
 import { conciliarConRecepciones } from '../servicios/conciliacionRecepciones';
@@ -29,6 +28,12 @@ import DiferenciasProductoCantidad from '../componentes/DiferenciasProductoCanti
 import DetalleFactura from '../componentes/DetalleFactura';
 import HistorialMatching from '../componentes/HistorialMatching';
 import { estadoReevaluacion, historialDe } from '../servicios/historialMatching';
+import { useSesion } from '../../../contexto/SesionContext';
+import { esDevolvible, puedeDevolver, versionDevuelta } from '../servicios/devolucionFactura';
+import { FormularioDevolucion, HistorialDevoluciones, ObservacionDevolucion } from '../componentes/DevolucionFactura';
+import { aprobacionVigente, estadoAprobacion, puedeAprobar } from '../servicios/aprobacionFactura';
+import { ConfirmacionAprobacion, ConstanciaAprobacion } from '../componentes/AprobacionFactura';
+import { ejecutarMatching, esRemitida } from '../servicios/matchingTresVias';
 import { validarImportesFactura } from '../servicios/importesFactura';
 
 import {
@@ -72,13 +77,24 @@ function DetalleMatching({ factura }: { factura: Factura }) {
   if (!resultado) {
     return (
       <p className="texto-secundario">
-        Todavía no se ejecutó la validación de tres vías.
+        Todavía no se ejecutó el matching de esta versión.
       </p>
     );
   }
 
+  // SCRUM-682: resultado por versión con referencias de cada línea.
+  const conReferencias = resultado.lineas.some((linea) => linea.referencias?.length);
+
   return (
     <>
+      <p>
+        <span className={resultado.conforme ? 'etiqueta etiqueta--exito' : 'etiqueta etiqueta--error'}>
+          {resultado.conforme ? 'Matching conforme' : 'Matching observado'}
+        </span>
+        {resultado.version !== undefined && (
+          <span className="texto-secundario"> · Versión {resultado.version}</span>
+        )}
+      </p>
       <div className="tabla-contenedor">
         <table>
           <thead>
@@ -90,6 +106,7 @@ function DetalleMatching({ factura }: { factura: Factura }) {
               <th>Precio orden</th>
               <th>Precio factura</th>
               <th>Resultado</th>
+              {conReferencias && <th>Referencias</th>}
             </tr>
           </thead>
 
@@ -120,6 +137,15 @@ function DetalleMatching({ factura }: { factura: Factura }) {
                     </p>
                   )}
                 </td>
+                {conReferencias && (
+                  <td>
+                    <ul className="texto-secundario lista-referencias-matching">
+                      {(linea.referencias ?? []).map((referencia) => (
+                        <li key={referencia}>{referencia}</li>
+                      ))}
+                    </ul>
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>
@@ -209,6 +235,24 @@ function DiferenciasProductoFactura({
 export default function ValidacionFacturas() {
   const compras = useCompras();
   const navegar = useNavigate();
+  const { usuario } = useSesion();
+  // SCRUM-680: factura con el formulario de devolución abierto.
+  const [idDevolucion, setIdDevolucion] = useState<number | null>(null);
+  // SCRUM-681: factura con la confirmación de aprobación abierta.
+  const [idAprobacion, setIdAprobacion] = useState<number | null>(null);
+  // SCRUM-682: factura cuyo matching se está ejecutando (evita ejecutarlo dos veces).
+  const [idEjecutando, setIdEjecutando] = useState<number | null>(null);
+
+  async function correrMatching(idFactura: number) {
+    setIdEjecutando(idFactura);
+    try {
+      await ejecutarMatching(idFactura);
+    } catch (fallo) {
+      notificarMensaje(fallo instanceof Error ? fallo.message : 'No se pudo ejecutar el matching.', 'error');
+    } finally {
+      setIdEjecutando(null);
+    }
+  }
 
   const { facturas, ordenes } = compras;
 
@@ -375,6 +419,11 @@ export default function ValidacionFacturas() {
         // SCRUM-678: si ya se evaluó, se ofrece repetir cuando hubo una corrección o cambió una recepción.
         const reevaluacion = estadoReevaluacion(compras, factura);
         const historialMatching = historialDe(factura);
+        const devolucionVigente = versionDevuelta(factura);
+        const ultimaDevolucion = factura.devoluciones?.[factura.devoluciones.length - 1];
+        const aprobacion = aprobacionVigente(factura);
+        const ultimaAprobacion = factura.aprobaciones?.[factura.aprobaciones.length - 1];
+        const aprobacionPosible = estadoAprobacion(compras, factura);
 
         return (
           <article
@@ -398,7 +447,9 @@ export default function ValidacionFacturas() {
                 {factura.estado === 'Registrada' &&
                 factura.remisionMatching
                   ? 'Remitida a matching'
-                  : factura.estado}
+                  : factura.estado === 'Validada' && aprobacion
+                    ? 'Aprobada'
+                    : factura.estado}
               </span>
             </header>
 
@@ -554,29 +605,37 @@ export default function ValidacionFacturas() {
               {reevaluacion.evaluable && !reevaluacion.primera && (
                 <button
                   type="button"
-                  disabled={!reevaluacion.motivo}
-                  onClick={() =>
-                    ejecutar(() => validarFactura(factura.idFactura))
-                  }
+                  disabled={!reevaluacion.motivo || !esRemitida(factura) || idEjecutando !== null}
+                  onClick={() => void correrMatching(factura.idFactura)}
                 >
-                  Repetir matching
+                  {idEjecutando === factura.idFactura ? 'Ejecutando matching…' : 'Repetir matching'}
                 </button>
               )}
 
-              {reevaluacion.primera &&
-                (factura.estado === 'Registrada' ||
-                factura.estado === 'Con inconsistencias') && (
+              {reevaluacion.primera && esRemitida(factura) && (
                 <button
                   type="button"
-                  onClick={() =>
-                    ejecutar(() => validarFactura(factura.idFactura))
-                  }
+                  disabled={idEjecutando !== null}
+                  onClick={() => void correrMatching(factura.idFactura)}
                 >
-                  Validar (3 vías)
+                  {idEjecutando === factura.idFactura ? 'Ejecutando matching…' : 'Ejecutar matching'}
                 </button>
               )}
 
-              {factura.estado === 'Validada' && (
+              {factura.estado === 'Validada' && !aprobacion && puedeAprobar(usuario?.rol) && (
+                <button
+                  type="button"
+                  disabled={!aprobacionPosible.aprobable}
+                  aria-expanded={idAprobacion === factura.idFactura}
+                  onClick={() =>
+                    setIdAprobacion(idAprobacion === factura.idFactura ? null : factura.idFactura)
+                  }
+                >
+                  Aprobar factura
+                </button>
+              )}
+
+              {factura.estado === 'Validada' && aprobacion && (
                 <button
                   type="button"
                   onClick={() =>
@@ -584,6 +643,19 @@ export default function ValidacionFacturas() {
                   }
                 >
                   Enviar a pagos
+                </button>
+              )}
+
+              {esDevolvible(factura) && puedeDevolver(usuario?.rol) && (
+                <button
+                  type="button"
+                  className="btn-secundario"
+                  aria-expanded={idDevolucion === factura.idFactura}
+                  onClick={() =>
+                    setIdDevolucion(idDevolucion === factura.idFactura ? null : factura.idFactura)
+                  }
+                >
+                  Devolver para corrección
                 </button>
               )}
 
@@ -665,6 +737,49 @@ export default function ValidacionFacturas() {
                 </section>
               )}
 
+            {idDevolucion === factura.idFactura && usuario && esDevolvible(factura) && (
+              <FormularioDevolucion
+                factura={factura}
+                usuario={usuario.nombre}
+                rol={usuario.rol}
+                onCerrar={() => setIdDevolucion(null)}
+              />
+            )}
+
+            {devolucionVigente && (
+              <ObservacionDevolucion devolucion={devolucionVigente} />
+            )}
+
+            {factura.estado === 'Validada' && !aprobacion && (
+              <p className="texto-secundario" role="status">
+                {aprobacionPosible.aprobable
+                  ? 'Matching conforme: pendiente de aprobación del jefe de compras.'
+                  : aprobacionPosible.motivo}
+              </p>
+            )}
+
+            {idAprobacion === factura.idFactura && usuario && aprobacionPosible.aprobable && (
+              <ConfirmacionAprobacion
+                factura={factura}
+                usuario={usuario.nombre}
+                rol={usuario.rol}
+                onCerrar={() => setIdAprobacion(null)}
+              />
+            )}
+
+            {aprobacion ? (
+              <ConstanciaAprobacion aprobacion={aprobacion} vigente />
+            ) : (
+              ultimaAprobacion && <ConstanciaAprobacion aprobacion={ultimaAprobacion} vigente={false} />
+            )}
+
+            {!devolucionVigente && ultimaDevolucion && (factura.estado === 'Borrador' || factura.estado === 'Registrada') && (
+              <ObservacionDevolucion
+                devolucion={ultimaDevolucion}
+                titulo={`Corrige lo observado en la versión ${ultimaDevolucion.version}`}
+              />
+            )}
+
             {reevaluacion.evaluable && !reevaluacion.primera && (
               <p
                 className={
@@ -682,6 +797,10 @@ export default function ValidacionFacturas() {
 
             {abierta && (
               <DetalleMatching factura={factura} />
+            )}
+
+            {abierta && (
+              <HistorialDevoluciones devoluciones={factura.devoluciones ?? []} />
             )}
 
             {abierta && (

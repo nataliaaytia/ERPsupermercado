@@ -30,6 +30,8 @@ export interface LineaMatching {
   precioFacturado: number;
   conforme: boolean;
   observacion: string;
+  /** SCRUM-682: referencias de la línea (orden, remitos, inspecciones). */
+  referencias?: string[];
 }
 
 export interface ResultadoMatching {
@@ -39,6 +41,8 @@ export interface ResultadoMatching {
   totalFacturado: number;
   lineas: LineaMatching[];
   observaciones: string[];
+  /** SCRUM-682: versión de la factura evaluada. */
+  version?: number;
 }
 
 /** SCRUM-678: motivo por el que se ejecutó una evaluación de matching. */
@@ -58,6 +62,35 @@ export interface EvaluacionMatching {
   /** Huella de las recepciones validadas usadas en la evaluación. */
   huellaRecepciones: string;
   resultado: ResultadoMatching;
+}
+
+/** SCRUM-680: devolución de una versión observada para su corrección. */
+export interface DevolucionFactura {
+  /** Versión devuelta: no puede aprobarse. */
+  version: number;
+  motivo: string;
+  /** Diferencias del resultado observado que requieren atención. */
+  diferencias: string[];
+  /** Intento de matching en el que se basó la devolución. */
+  intentoMatching?: number;
+  usuario: string;
+  rol: string;
+  fecha: string;
+}
+
+/** SCRUM-681: aprobación trazable de una versión con matching conforme. */
+export interface AprobacionFactura {
+  /** Referencia de solo lectura para Facturación. */
+  referencia: string;
+  version: number;
+  /** Intento de matching conforme en el que se basó la aprobación. */
+  intentoMatching: number;
+  referenciaRemision?: string;
+  total: number;
+  comentario?: string;
+  usuario: string;
+  rol: string;
+  fecha: string;
 }
 
 /** Constancia local de remisión de una versión concreta. */
@@ -95,6 +128,10 @@ export interface Factura {
   resultadoMatching?: ResultadoMatching;
   /** SCRUM-678: todas las evaluaciones de matching, de la más antigua a la más reciente. */
   historialMatching?: EvaluacionMatching[];
+  /** SCRUM-680: devoluciones para corrección, de la más antigua a la más reciente. */
+  devoluciones?: DevolucionFactura[];
+  /** SCRUM-681: aprobaciones registradas, de la más antigua a la más reciente. */
+  aprobaciones?: AprobacionFactura[];
   fechaVencimiento?: string;
   fechaEnvioPagos?: string;
 }

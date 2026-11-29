@@ -1,0 +1,73 @@
+.devolucion-factura {
+  display: grid;
+  gap: 0.85rem;
+  padding: 1rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--bg-secondary);
+}
+
+.devolucion-factura h3,
+.devolucion-factura p {
+  margin: 0;
+}
+
+.devolucion-factura textarea {
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+}
+
+.devolucion-factura__diferencias {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0.75rem;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+}
+
+.devolucion-factura__diferencias legend {
+  padding: 0 0.25rem;
+  font-weight: 600;
+}
+
+.devolucion-factura__opcion {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  font-size: 0.9rem;
+}
+
+.devolucion-factura__opcion input {
+  margin-top: 0.2rem;
+}
+
+.devolucion-factura__observacion {
+  display: grid;
+  gap: 0.4rem;
+  padding: 0.85rem 1rem;
+  border-left: 4px solid var(--warning);
+  border-radius: var(--radius-sm);
+  background: var(--warning-soft);
+  color: var(--text-primary);
+}
+
+.devolucion-factura__observacion p,
+.devolucion-factura__observacion ul {
+  margin: 0;
+}
+
+.devolucion-factura__observacion ul {
+  padding-left: 1.2rem;
+  font-size: 0.9rem;
+}
+
+.devolucion-factura__historial {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.devolucion-factura__historial h3 {
+  margin: 0;
+}
