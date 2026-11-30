@@ -5,6 +5,7 @@ import DashboardAbastecimiento from './paginas/DashboardAbastecimiento';
 import DashboardRecepcionCalidad from './paginas/DashboardRecepcionCalidad';
 import EnvioFacturacion from './paginas/EnvioFacturacion';
 import NotasCredito from './paginas/NotasCredito';
+import AplicarNotasCredito from './paginas/AplicarNotasCredito';
 import RespuestasFacturacion from './paginas/RespuestasFacturacion';
 import { PaginaRegistrar } from './vistas';
 
@@ -33,6 +34,12 @@ export const moduloFacturacion: ModuloConfig = {
       etiqueta: 'Notas de crédito',
       descripcion: 'Registra notas de crédito de proveedores vinculadas a facturas de compra y devoluciones.',
       elemento: <NotasCredito />,
+    },
+    {
+      ruta: 'aplicar-notas-credito',
+      etiqueta: 'Aplicar notas de crédito',
+      descripcion: 'Aplica notas validadas a obligaciones de compra y consulta el saldo y movimiento confirmados por backend.',
+      elemento: <AplicarNotasCredito />,
     },
     {
       ruta: 'envio-facturacion',
