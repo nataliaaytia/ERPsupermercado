@@ -887,3 +887,213 @@ los errores HTTP o de contrato se muestran sin inventar datos.
   `front/src/modulos/facturacion/tipos/index.ts`,
   `front/src/config/catalogos.ts`, `front/src/servicios/api/endpoints.ts` y
   este documento.
+
+## Consulta del historial de ajustes de obligaciones
+
+### Estado actual en el frontend
+
+- La sección **Historial de ajustes** se encuentra en
+  `/facturacion/historial-ajustes-obligaciones`. Permite seleccionar una
+  factura/obligación del catálogo local y consultar su historial backend.
+- `paginas/HistorialAjustesObligaciones.tsx` muestra proveedor, factura,
+  obligación, importe original, saldo disponible según permiso y una fila por
+  cada nota. La fila relaciona la nota con su importe, estado, emisión, monto
+  aplicado, fecha de aplicación, movimiento y saldo resultante cuando está
+  autorizado.
+- Cada nota y su movimiento se presenta una sola vez. La consulta del servicio
+  valida IDs únicos, que cada movimiento pertenezca a la factura y a una nota
+  aplicada, y que no existan movimientos huérfanos o repetidos. La UI asocia
+  por `idNota` y ordena de más reciente a más antiguo por fecha de aplicación
+  (o fecha de emisión si aún no existe movimiento).
+- La pantalla es de solo lectura y no calcula saldos, edita notas ni agrega
+  movimientos. Para notas `PENDIENTE` o `VALIDADA` muestra que aún no tienen
+  movimiento aplicado; `APLICADA` muestra los datos del movimiento relacionado.
+  Una respuesta con arrays vacíos se presenta como historial sin ajustes.
+- El saldo actual y el saldo resultante de cada movimiento solo se muestran
+  cuando `permisoVerSaldo` es `true` y el saldo actual no es nulo. La interfaz
+  no deriva un saldo a partir de importes o movimientos.
+- El servicio HTTP reenvía `X-Rol-Usuario` con el rol de la sesión, junto con
+  el JWT mediante `Authorization`. Si falta el rol de sesión, no se consulta
+  usando un permiso por defecto. Los errores HTTP, incluido `403`, se muestran
+  sin reemplazar el resultado con datos locales.
+- La selección depende de las facturas conocidas por `useCompras`; el backend
+  recibe el ID canónico en la ruta y es la fuente de verdad del historial. Si
+  los IDs locales no existen en el microservicio, el frontend presenta el
+  error correspondiente. No se crea un almacén ni una lista paralela de
+  movimientos.
+
+### Tipos reutilizados y estructura de la respuesta
+
+La implementación reutiliza los DTO frontend existentes en
+`front/src/modulos/facturacion/tipos/index.ts`:
+
+- `HistorialAjustesObligacionApi`: obligación, referencias, permiso y
+  colecciones de notas y movimientos.
+- `NotaAjusteObligacionApi`: nota vinculada, importe, fecha y estado
+  (`PENDIENTE`, `VALIDADA`, `APLICADA` o `ANULADA`).
+- `AplicacionNotaCreditoApi`: movimiento financiero confirmado.
+
+No se declara un modelo de historial adicional. El GET existente
+`GET /api/facturas/{idFactura}/historial-ajustes` devuelve un objeto con esta
+forma:
+
+```json
+{
+  "idFactura": 8,
+  "numeroFactura": "FAC-008",
+  "idOrden": 3,
+  "idProveedor": 12,
+  "razonSocialProveedor": "Proveedor S.A.",
+  "fechaEmision": "2026-11-20",
+  "fechaVencimiento": "2026-12-20",
+  "moneda": "BOB",
+  "estadoFactura": "AJUSTADA_PARCIAL",
+  "montoOriginalFactura": 1250.5,
+  "totalNotasAplicadas": 200.0,
+  "totalNotasPendientesPorAplicar": 75.0,
+  "saldoResultante": 1050.5,
+  "permisoVerSaldo": true,
+  "rolConsultante": "ENCARGADO_FACTURACION",
+  "cantidadNotasTotal": 2,
+  "cantidadMovimientosAplicados": 1,
+  "notasCredito": [
+    {
+      "idNota": 22,
+      "numeroNota": "NC-022",
+      "idDevolucion": null,
+      "fechaNota": "2026-11-28",
+      "motivo": "Ajuste comercial",
+      "monto": 200.0,
+      "estado": "APLICADA",
+      "aplicadaEnSaldo": true
+    },
+    {
+      "idNota": 23,
+      "numeroNota": "NC-023",
+      "idDevolucion": 55,
+      "fechaNota": "2026-11-29",
+      "motivo": "Devolución parcial",
+      "monto": 75.0,
+      "estado": "VALIDADA",
+      "aplicadaEnSaldo": false
+    }
+  ],
+  "movimientosFinancieros": [
+    {
+      "idMovimiento": 103,
+      "idFactura": 8,
+      "numeroFactura": "FAC-008",
+      "idNota": 22,
+      "numeroNota": "NC-022",
+      "saldoAnterior": 1250.5,
+      "montoDescontado": 200.0,
+      "saldoNuevo": 1050.5,
+      "estadoFactura": "AJUSTADA_PARCIAL",
+      "estadoNota": "APLICADA",
+      "fechaAplicacion": "2026-11-29T22:50:00",
+      "idempotente": false,
+      "mensaje": "Movimiento registrado"
+    }
+  ]
+}
+```
+
+La factura/obligación se identifica por `idFactura`; `idProveedor` y
+`idOrden` dan contexto. Cada nota tiene `idNota` único e identifica su
+movimiento mediante el mismo `idNota`. `idMovimiento` identifica el asiento
+financiero. `numeroFactura` y `numeroNota` son referencias legibles, no claves
+para la unión.
+
+### Estados, importes, saldo y cronología
+
+- `PENDIENTE` indica que la nota espera validación; `VALIDADA` está validada
+  pero todavía no aplicada. En ambos casos `aplicadaEnSaldo` es `false` y la
+  UI no muestra importe/fecha/ID de aplicación ni un saldo resultante
+  calculado.
+- `APLICADA` indica aplicación confirmada. La respuesta debe incluir su único
+  movimiento, con `estadoNota: APLICADA`, `idNota`, `idFactura`,
+  `montoDescontado`, `fechaAplicacion`, `idMovimiento` y `saldoNuevo`.
+  `ANULADA` no cuenta como pendiente ni aplicada.
+- `montoOriginalFactura` es el importe histórico y no cambia por presentar el
+  historial. `monto` de la nota es el importe documentado; `montoDescontado`
+  proviene exclusivamente del movimiento persistido. El frontend no infiere
+  aplicación a partir de la diferencia entre importes.
+- `saldoResultante` es la lectura actual del backend. `saldoNuevo` es el
+  valor persistido en ese movimiento concreto; ambos solo se presentan si
+  `permisoVerSaldo` lo autoriza. Un saldo nulo/no autorizado no se sustituye
+  por una suma calculada en el cliente.
+- Backend debe mantener cada movimiento vinculado a la nota y factura
+  correctas y ordenar `movimientosFinancieros` por `fechaAplicacion`
+  descendente. Notas y movimientos tienen listas independientes; el frontend
+  los une por `idNota` y ordena una fila por nota usando la fecha de aplicación
+  si existe, o la fecha de emisión en caso contrario. Las fechas individuales
+  se conservan visibles para no ocultar la cronología de ambos eventos.
+- Si no hay notas ni movimientos, backend devuelve el objeto de obligación con
+  ambas listas vacías, contadores en cero y el saldo según permiso. No debe
+  devolver una respuesta aceptada vacía para un ID de factura inexistente:
+  actualmente el backend responde `404`.
+
+### Permisos y responsabilidades de Backend
+
+**Implementado actualmente en `HistorialAjustesService`:**
+
+- Los roles con permiso de saldo son `ENCARGADO_FACTURACION`, `ADMIN`,
+  `AUDITOR` y `TESORERIA`. `COMPRAS` y `ALMACEN` pueden consultar los
+  documentos, pero no el saldo. El DTO informa `permisoVerSaldo`,
+  `rolConsultante` y devuelve `saldoResultante: null` para esos roles.
+- El servicio consolida las notas asociadas a la factura, totales por estado
+  y movimientos persistidos. El endpoint de historial no crea ni modifica
+  movimientos.
+- `HistorialAjustesService` actualmente usa `ENCARGADO_FACTURACION` como
+  valor por defecto si falta `X-Rol-Usuario`. El frontend ya envía el rol de
+  sesión para no depender de ese fallback, pero un header controlado por el
+  cliente no constituye autorización segura.
+
+**Pendiente/recomendado para Backend:**
+
+- Derivar el rol autorizado del principal/token autenticado y no confiar en
+  `X-Rol-Usuario` recibido del navegador ni conceder el rol de facturación por
+  defecto. Mantener el comportamiento de permiso documentado en el DTO, o
+  exponer un error `403` para roles no autorizados.
+- Para roles sin permiso de saldo, no incluir `saldoAnterior` ni `saldoNuevo`
+  de movimientos en la respuesta (o devolverlos nulos según un contrato
+  acordado). El frontend los oculta, pero el backend actualmente serializa
+  estos campos dentro de `movimientosFinancieros`, por lo que la UI no puede
+  protegerlos en la respuesta de red.
+- Verificar que todas las notas y movimientos pertenezcan a la factura
+  solicitada; devolver cada nota/movimiento una sola vez y mantener una
+  restricción transaccional de un movimiento por nota.
+- Conservar `saldoResultante` como valor autorizado de la obligación y
+  `saldoNuevo` como saldo resultante de cada aplicación. No delegar al frontend
+  el cálculo ni la autorización.
+- El historial depende de las notas creadas/validadas y movimientos
+  persistidos por el flujo de aplicación de notas de crédito. Una nota local
+  del formulario no aparece hasta ser persistida en backend; una nota
+  `VALIDADA` sin movimiento debe seguir figurando como pendiente de aplicación.
+
+### Endpoints y archivos
+
+**Contrato ya existente en backend:** `GET
+/api/facturas/{idFactura}/historial-ajustes`; acepta opcionalmente
+`X-Rol-Usuario` y devuelve `HistorialAjustesObligacionResponse`. No hace falta
+crear otro endpoint para esta subtarea. El frontend envía además el JWT
+`Authorization: Bearer ...` mediante el cliente HTTP común.
+
+**Implementado en frontend:**
+
+- `paginas/HistorialAjustesObligaciones.tsx` y
+  `paginas/HistorialAjustesObligaciones.css`: selector, detalle de obligación,
+  cronología de notas/movimientos, estados vacíos, carga, errores y
+  representación del saldo condicionado por permiso.
+- `servicios/aplicacionNotaCreditoApi.ts`: reutiliza
+  `consultarHistorialAjustesObligacion` y su validación de relaciones y
+  duplicados; ahora requiere el rol y envía el encabezado existente. También
+  lo usan las consultas de la pantalla de aplicación.
+- `servicios/api/clienteHttp.ts`: permite añadir encabezados a GET sin
+  duplicar cliente HTTP ni alterar las solicitudes existentes.
+- `paginas/AplicarNotasCredito.tsx`: pasa el rol de sesión al consultar o
+  refrescar el mismo historial.
+- `modulo.tsx`: registra la sección de solo lectura.
+- `tipos/index.ts` y `endpoints.ts`: se reutilizan sin agregar tipos ni rutas,
+  porque el DTO y el endpoint ya estaban definidos.
+- Este documento: agrega el contrato, permisos y responsabilidades indicadas.
