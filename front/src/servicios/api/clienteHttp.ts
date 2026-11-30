@@ -22,7 +22,12 @@ export function establecerToken(nuevo: string | null): void {
   token = nuevo;
 }
 
-async function solicitar<T>(metodo: string, url: string, cuerpo?: unknown): Promise<T> {
+async function solicitar<T>(
+  metodo: string,
+  url: string,
+  cuerpo?: unknown,
+  cabecerasAdicionales?: Readonly<Record<string, string>>,
+): Promise<T> {
   let respuesta: Response;
   try {
     respuesta = await fetch(url, {
@@ -31,6 +36,7 @@ async function solicitar<T>(metodo: string, url: string, cuerpo?: unknown): Prom
       Accept: 'application/json',
       ...(cuerpo !== undefined ? { 'Content-Type': 'application/json' } : {}),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...cabecerasAdicionales,
     },
     body: cuerpo !== undefined ? JSON.stringify(cuerpo) : undefined,
     });
@@ -67,7 +73,8 @@ async function solicitar<T>(metodo: string, url: string, cuerpo?: unknown): Prom
 }
 
 export const http = {
-  get: <T>(url: string) => solicitar<T>('GET', url),
+  get: <T>(url: string, cabeceras?: Readonly<Record<string, string>>) =>
+    solicitar<T>('GET', url, undefined, cabeceras),
   post: <T>(url: string, cuerpo?: unknown) => solicitar<T>('POST', url, cuerpo),
   put: <T>(url: string, cuerpo?: unknown) => solicitar<T>('PUT', url, cuerpo),
   patch: <T>(url: string, cuerpo?: unknown) => solicitar<T>('PATCH', url, cuerpo),

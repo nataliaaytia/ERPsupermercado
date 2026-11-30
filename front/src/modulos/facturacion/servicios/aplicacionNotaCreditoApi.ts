@@ -189,6 +189,9 @@ export function validarHistorialAjustes(
       notaMovimiento.estado !== 'APLICADA' ||
       !notaMovimiento.aplicadaEnSaldo ||
       movimiento.estadoNota !== 'APLICADA' ||
+      movimiento.numeroFactura !== entrada.numeroFactura ||
+      movimiento.numeroNota !== notaMovimiento.numeroNota ||
+      Math.abs(movimiento.montoDescontado - notaMovimiento.monto) > 1e-8 ||
       idsMovimientos.has(movimiento.idMovimiento) ||
       notasConMovimiento.has(movimiento.idNota)
     ) {
@@ -235,9 +238,19 @@ function validarRespuestaAplicacion(
 
 export async function consultarHistorialAjustesObligacion(
   idFactura: number,
+  rolUsuario: string,
 ): Promise<HistorialAjustesObligacionApi> {
+  if (!Number.isSafeInteger(idFactura) || idFactura <= 0) {
+    throw new Error('Selecciona una obligación con identificador válido.');
+  }
+  if (!rolUsuario.trim()) {
+    throw new Error(
+      'No se pudo consultar el historial sin el rol de la sesión activa.',
+    );
+  }
   const respuesta = await http.get<unknown>(
     endpoints.facturacion.historialAjustesObligacion(idFactura),
+    { 'X-Rol-Usuario': rolUsuario.trim() },
   );
   return validarHistorialAjustes(respuesta, idFactura);
 }

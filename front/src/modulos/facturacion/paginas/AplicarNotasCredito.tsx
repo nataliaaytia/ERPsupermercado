@@ -180,7 +180,7 @@ export default function AplicarNotasCredito() {
       ).sort((a, b) => a - b),
     [compras.facturas],
   );
-  const claveConsulta = `${idsFacturas.join(',')}:${revision}`;
+  const claveConsulta = `${idsFacturas.join(',')}:${revision}:${usuario?.rol ?? ''}`;
   const cargando = idsFacturas.length > 0 && consultas.clave !== claveConsulta;
 
   useEffect(() => {
@@ -192,7 +192,10 @@ export default function AplicarNotasCredito() {
         try {
           return {
             idFactura,
-            historial: await consultarHistorialAjustesObligacion(idFactura),
+            historial: await consultarHistorialAjustesObligacion(
+              idFactura,
+              usuario?.rol ?? '',
+            ),
             error: '',
           };
         } catch (fallo) {
@@ -236,7 +239,7 @@ export default function AplicarNotasCredito() {
     return () => {
       vigente = false;
     };
-  }, [claveConsulta, idsFacturas]);
+  }, [claveConsulta, idsFacturas, usuario?.rol]);
 
   const obligaciones = Array.from(consultas.historiales.values())
     .filter((historial) => historial.notasCredito.length > 0)
@@ -280,6 +283,7 @@ export default function AplicarNotasCredito() {
       try {
         const actualizado = await consultarHistorialAjustesObligacion(
           historial.idFactura,
+          usuario?.rol ?? '',
         );
         confirmarAplicacionEnHistorial(aplicacion, actualizado);
         setConsultas((actuales) => ({
