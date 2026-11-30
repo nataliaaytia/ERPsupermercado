@@ -1,0 +1,82 @@
+.dashboard-facturacion {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+  width: 100%;
+}
+
+.dashboard-facturacion__filtros {
+  gap: 1rem;
+}
+
+.dashboard-facturacion__encabezado,
+.dashboard-facturacion__kpi > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.dashboard-facturacion__encabezado h2,
+.dashboard-facturacion__detalle h3,
+.dashboard-facturacion__sin-datos h3 {
+  margin: 0;
+}
+
+.dashboard-facturacion__fechas {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: end;
+  gap: 1rem;
+}
+
+.dashboard-facturacion__kpi {
+  gap: 1rem;
+  border-left: 4px solid var(--border-strong);
+}
+
+.dashboard-facturacion__kpi--verde {
+  border-left-color: var(--success);
+}
+
+.dashboard-facturacion__kpi--amarillo {
+  border-left-color: var(--warning);
+}
+
+.dashboard-facturacion__kpi--rojo {
+  border-left-color: var(--danger);
+}
+
+.dashboard-facturacion__valor {
+  font-size: clamp(2.2rem, 4vw, 3rem);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.dashboard-facturacion__resumen {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.dashboard-facturacion__detalle {
+  min-width: 0;
+}
+
+.dashboard-facturacion__detalle h3 {
+  margin-bottom: 0.5rem;
+}
+
+.dashboard-facturacion__detalle table {
+  min-width: 1050px;
+}
+
+.dashboard-facturacion__sin-datos {
+  color: var(--text-secondary);
+}
+
+@media (max-width: 700px) {
+  .dashboard-facturacion__fechas {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -361,3 +361,41 @@ export interface RespuestaFacturacion
   resultado: ResultadoRespuestaFacturacion;
   fechaConsulta: string;
 }
+
+export type SemaforoKpi06 = 'VERDE' | 'AMARILLO' | 'ROJO' | 'SIN_DATOS';
+
+export interface FacturaEvaluadaKpi06Api {
+  idFactura: number;
+  numeroFactura: string;
+  idOrden: number;
+  idProveedor: number;
+  razonSocialProveedor: string;
+  fechaEmision: string;
+  montoTotal: number | null;
+  idValidacionVigente: number;
+  versionVigente: number | null;
+  fechaEvaluacionVigente: string;
+  estadoMatching: 'CONFORME' | 'OBSERVADA';
+  conciliadaCorrectamente: boolean;
+  detalleDiferencia: string;
+}
+
+export interface DashboardKpi06Api {
+  codigoKpi: 'KPI-06';
+  nombreKpi: string;
+  unidadMedida: '%';
+  fechaDesde: string | null;
+  fechaHasta: string | null;
+  fechaCorte: string;
+  rolConsultante: string;
+  porcentajeConciliadas: number;
+  metaPorcentaje: number;
+  cumpleMeta: boolean;
+  semaforo: SemaforoKpi06;
+  interpretacion: string;
+  totalFacturasEvaluadas: number;
+  facturasConciliadasCorrectamente: number;
+  facturasConDiferencias: number;
+  evaluacionesHistoricasDescartadasPorVigencia: number;
+  detalleFacturas: FacturaEvaluadaKpi06Api[];
+}

@@ -1097,3 +1097,156 @@ crear otro endpoint para esta subtarea. El frontend envía además el JWT
 - `tipos/index.ts` y `endpoints.ts`: se reutilizan sin agregar tipos ni rutas,
   porque el DTO y el endpoint ya estaban definidos.
 - Este documento: agrega el contrato, permisos y responsabilidades indicadas.
+
+## Dashboard de control de facturación — KPI-06
+
+### Estado actual y definición del KPI
+
+- El backend ya implementa `DashboardFacturacionController`,
+  `DashboardFacturacionService` y el DTO `DashboardKpi06Response`. El frontend
+  no tenía una pantalla ni un cliente API para este KPI.
+- **KPI-06: Porcentaje de facturas conciliadas correctamente.** La fórmula
+  implementada por Backend es
+  `(facturasConciliadasCorrectamente / totalFacturasEvaluadas) * 100`,
+  redondeada a dos decimales (`HALF_UP`). Se considera conforme una evaluación
+  cuyo resultado sea `APROBADA`, `VALIDADA` o `CONFORME`; las demás se
+  clasifican como observadas.
+- Si no hay facturas evaluadas, backend devuelve porcentaje `0.00`, pero usa
+  `semaforo: SIN_DATOS` e interpretación de ausencia de resultados. El
+  frontend muestra **Sin datos**, no un KPI del 0 % sobre denominador cero.
+- Backend también devuelve meta del 95 % y semáforo: verde desde 95 %,
+  amarillo desde 85 % y menor a 95 %, rojo bajo 85 %. Estos umbrales no se
+  recalculan en frontend.
+
+### Selección de evaluaciones y filtros
+
+- `fechaDesde`, `fechaHasta` y `fechaCorte` son fechas ISO `YYYY-MM-DD`.
+  La pantalla envía las tres fechas en cada consulta; el filtro de proveedor
+  opcional del backend no se expone en esta vista.
+- El frontend inicia el período desde el primer día del mes hasta hoy y usa
+  hoy como fecha de corte. Al cambiar una fecha, vuelve a pedir el KPI
+  consolidado y su detalle. La UI presenta los filtros retornados por backend,
+  el período y el corte.
+- Backend toma evaluaciones de matching con `fechaValidacion` hasta el final
+  de `fechaCorte`, ordenadas por `idFactura`, versión descendente, intento
+  descendente e ID de validación descendente. Conserva una sola evaluación
+  más reciente por factura; recién entonces filtra por el período sobre la
+  fecha de esa evaluación. Excluye facturas anuladas.
+- El detalle consolida la evaluación vigente; frontend valida que los
+  identificadores de factura y evaluación no se repitan, que las filas
+  correspondan al período/corte y que sus totales concuerden con el resumen.
+  No vuelve a calcular el KPI ni intenta reconstruir evaluaciones antiguas.
+
+### Integración implementada en frontend
+
+- `paginas/DashboardFacturacion.tsx` ofrece selección de período y corte,
+  consulta, actualización manual, estados de carga/error/ausencia de datos,
+  KPI consolidado y apertura del detalle asociado.
+- `paginas/DashboardFacturacion.css` presenta el dashboard con las tarjetas,
+  controles y tabla adaptables usados por los demás dashboards.
+- `servicios/dashboardFacturacionApi.ts` consulta y valida la respuesta
+  consolidada, confirma que KPI y detalle pertenecen a los mismos filtros y
+  rechaza facturas/evaluaciones duplicadas o datos incompletos.
+- `tipos/index.ts` agrega `DashboardKpi06Api`,
+  `FacturaEvaluadaKpi06Api` y `SemaforoKpi06`.
+- `servicios/api/endpoints.ts` agrega la ruta de KPI-06; `modulo.tsx` registra
+  la vista en `/facturacion/dashboard-control-facturacion`.
+- La pantalla envía el JWT mediante el cliente HTTP común y el rol de la
+  sesión en `X-Rol-Usuario`. No contiene muestras de datos ni solicita otro
+  endpoint para el detalle: despliega `detalleFacturas` de la misma respuesta
+  consolidada para mantener exactamente el período y corte del KPI.
+- Un `403` se muestra como falta de permiso. La pantalla no codifica una lista
+  propia de roles permitidos: consulta al backend y respeta su respuesta.
+
+### Contrato existente
+
+El endpoint ya implementado es:
+
+```text
+GET /api/dashboard/facturacion/kpi-06
+    ?fechaDesde=2026-11-01
+    &fechaHasta=2026-11-29
+    &fechaCorte=2026-11-29
+    [ &idProveedor=12 ]
+X-Rol-Usuario: <rol de la sesión>
+Authorization: Bearer <JWT de sesión>
+```
+
+`fechaDesde`, `fechaHasta`, `fechaCorte` e `idProveedor` son opcionales en el
+controller backend. Frontend envía los tres primeros y omite `idProveedor`.
+El endpoint responde un solo objeto `DashboardKpi06Response`, que contiene
+tanto el resumen como el detalle:
+
+```json
+{
+  "codigoKpi": "KPI-06",
+  "nombreKpi": "Porcentaje de facturas conciliadas correctamente",
+  "unidadMedida": "%",
+  "fechaDesde": "2026-11-01",
+  "fechaHasta": "2026-11-29",
+  "fechaCorte": "2026-11-29",
+  "rolConsultante": "RESPONSABLE_FINANCIERO",
+  "porcentajeConciliadas": 80.00,
+  "metaPorcentaje": 95.00,
+  "cumpleMeta": false,
+  "semaforo": "ROJO",
+  "interpretacion": "Alto nivel de inconsistencias en las facturas (< 85%); requiere revisión operativa.",
+  "totalFacturasEvaluadas": 5,
+  "facturasConciliadasCorrectamente": 4,
+  "facturasConDiferencias": 1,
+  "evaluacionesHistoricasDescartadasPorVigencia": 2,
+  "detalleFacturas": [
+    {
+      "idFactura": 8,
+      "numeroFactura": "FAC-008",
+      "idOrden": 3,
+      "idProveedor": 12,
+      "razonSocialProveedor": "Proveedor S.A.",
+      "fechaEmision": "2026-11-20",
+      "montoTotal": 1250.5,
+      "idValidacionVigente": 90,
+      "versionVigente": 2,
+      "fechaEvaluacionVigente": "2026-11-29T11:50:00",
+      "estadoMatching": "CONFORME",
+      "conciliadaCorrectamente": true,
+      "detalleDiferencia": "Sin diferencias"
+    }
+  ]
+}
+```
+
+Los otros elementos de `detalleFacturas` siguen la misma estructura. El
+frontend presenta la factura/proveedor, el resultado y estado de conciliación,
+fecha de evaluación, `idValidacionVigente` y versión. No hay un endpoint de
+detalle separado actualmente ni hace falta para esta vista.
+
+### Permisos y dependencias de Backend
+
+- `DashboardFacturacionService` permite actualmente
+  `RESPONSABLE_FINANCIERO`, `ENCARGADO_FACTURACION`, `ADMIN`, `AUDITOR` y
+  `TESORERIA`; para otros roles responde `403`. Frontend pasa el rol recibido
+  en la sesión y presenta el rechazo sin mostrar datos previos como si fueran
+  actuales.
+- **Brecha de seguridad existente:** el servicio usa
+  `RESPONSABLE_FINANCIERO` como rol por defecto cuando no se recibe
+  `X-Rol-Usuario`. El frontend requiere un rol de sesión y lo envía, pero el
+  header es controlado por el cliente. Backend debe derivar el rol autorizado
+  del JWT/principal y no confiar en el valor del header ni conceder permisos
+  financieros por defecto.
+- El resumen y el detalle se deben calcular en una única lectura coherente.
+  Backend es responsable de elegir la evaluación vigente al corte,
+  deduplicar por `idFactura`, filtrar el período, definir clasificación y
+  porcentaje, y devolver totales, semáforo, interpretación y desglose de esa
+  misma selección.
+- Si no hay resultados, devolver `SIN_DATOS`, total y desglose vacíos. Errores
+  de autorización deben ser `403`; fechas incompatibles deben informarse como
+  error de validación, no como un KPI parcial o simulado.
+
+### Archivos de esta funcionalidad
+
+- Creados: `front/src/modulos/facturacion/paginas/DashboardFacturacion.tsx`,
+  `front/src/modulos/facturacion/paginas/DashboardFacturacion.css` y
+  `front/src/modulos/facturacion/servicios/dashboardFacturacionApi.ts`.
+- Modificados: `front/src/modulos/facturacion/tipos/index.ts`,
+  `front/src/modulos/facturacion/modulo.tsx`,
+  `front/src/servicios/api/endpoints.ts` y este documento.
