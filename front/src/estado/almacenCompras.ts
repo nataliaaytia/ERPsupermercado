@@ -19,7 +19,7 @@ import type { ResolucionDevolucion } from '../modulos/recepcion/tipos/devolucion
 import type { ErrorRespuestaDisponibilidad, EventoMercaderiaDisponible } from '../modulos/recepcion/tipos/disponibilidad';
 import type { InspeccionCalidadRecepcion } from '../modulos/recepcion/tipos/inspeccion';
 import type { Discrepancia } from '../modulos/recepcion/tipos/discrepancia';
-import type { Factura } from '../modulos/facturacion/tipos';
+import type { Factura, NotaCredito } from '../modulos/facturacion/tipos';
 
 export { fechaHoy } from '../utilidades/fechas';
 
@@ -39,6 +39,7 @@ export interface EstadoCompartido extends EstadoCompras {
   eventosOrdenCompraContabilidad: EventoOrdenCompraConfirmada[];
   erroresRespuestasContabilidad: ErrorRespuestaContabilidad[];
   facturas: Factura[];
+  notasCredito: NotaCredito[];
   /** Se mantiene por compatibilidad con las pantallas; vacío si todo cargó bien. */
   errorCarga: string;
 }
@@ -59,6 +60,7 @@ function crearEstadoInicial(): EstadoCompartido {
     eventosOrdenCompraContabilidad: [],
     erroresRespuestasContabilidad: [],
     facturas: [],
+    notasCredito: [],
     errorCarga: '',
   };
 }
@@ -145,8 +147,13 @@ export function notificarMensaje(mensaje: string, tipoMensaje: EstadoCompras['ti
 
 /** Descarta lo guardado en este navegador (los datos se vuelven a pedir a los servidores). */
 export function reiniciarEstado(): void {
-  // Facturación todavía no tiene microservicio: sus facturas solo existen aquí, se conservan.
-  estado = { ...crearEstadoInicial(), facturas: obtenerCompras().facturas };
+  // Facturación todavía no tiene microservicio: sus facturas y notas de crédito se conservan.
+  const actual = obtenerCompras();
+  estado = {
+    ...crearEstadoInicial(),
+    facturas: actual.facturas,
+    notasCredito: actual.notasCredito,
+  };
   guardar(estado);
   notificar();
 }

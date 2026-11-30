@@ -3,6 +3,7 @@ import type { ModuloConfig } from '../../app/tiposModulo';
 import ValidacionFacturas from './paginas/ValidacionFacturas';
 import DashboardAbastecimiento from './paginas/DashboardAbastecimiento';
 import DashboardRecepcionCalidad from './paginas/DashboardRecepcionCalidad';
+import NotasCredito from './paginas/NotasCredito';
 import { PaginaRegistrar } from './vistas';
 
 export const moduloFacturacion: ModuloConfig = {
@@ -24,6 +25,12 @@ export const moduloFacturacion: ModuloConfig = {
       etiqueta: 'Validación y pagos',
       descripcion: 'Consulta facturas guardadas, compara factura, orden de compra y recepción (3-way matching) y envía a pagos las conformes.',
       elemento: <ValidacionFacturas />,
+    },
+    {
+      ruta: 'notas-credito',
+      etiqueta: 'Notas de crédito',
+      descripcion: 'Registra notas de crédito de proveedores vinculadas a facturas de compra y devoluciones.',
+      elemento: <NotasCredito />,
     },
     {
       ruta: 'dashboard',
