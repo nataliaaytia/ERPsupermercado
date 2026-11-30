@@ -15,6 +15,7 @@ import com.sonic.erp.facturacionmatching.integration.ReferenciasFacturaClient.Li
 import com.sonic.erp.facturacionmatching.repository.DetalleFacturaRepository;
 import com.sonic.erp.facturacionmatching.repository.FacturaProveedorRepository;
 import com.sonic.erp.facturacionmatching.repository.RemisionMatchingRepository;
+import com.sonic.erp.facturacionmatching.repository.DevolucionFacturaRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -43,6 +44,7 @@ public class RemisionMatchingService {
     private final ImportesFacturaService importes;
     private final ObjectMapper json;
     private final DistribucionRecepcionesService distribucionRecepciones;
+    private final DevolucionFacturaRepository devoluciones;
 
     @Transactional
     public Resultado remitir(Long idFactura, Integer versionEsperada) {
@@ -53,15 +55,6 @@ public class RemisionMatchingService {
                         HttpStatus.NOT_FOUND
                 ));
 
-        var anterior = remisiones.findByFacturaIdFacturaAndVersionFactura(
-                idFactura,
-                versionEsperada
-        );
-
-        if (anterior.isPresent()) {
-            return new Resultado(leer(anterior.get()), false);
-        }
-
         int versionActual = factura.getVersion() == null
                 ? 1
                 : factura.getVersion();
@@ -71,6 +64,32 @@ public class RemisionMatchingService {
                     "La versión de la factura cambió. Vuelve a abrir su detalle.",
                     HttpStatus.CONFLICT
             );
+        }
+
+        /*
+         * Bloqueo de una versión que haya sido devuelta.
+         * Esta versión debe ser editada para generar una nueva versión
+         * antes de poder remitirse nuevamente.
+         */
+        if (devoluciones.existsByFacturaIdFacturaAndVersionFactura(
+                idFactura,
+                versionActual
+        )) {
+            throw new NegocioException(
+                    "Esta versión de la factura fue devuelta para corrección. "
+                            + "Edita la factura para generar una nueva versión "
+                            + "antes de remitirla nuevamente a Matching.",
+                    HttpStatus.CONFLICT
+            );
+        }
+
+        var anterior = remisiones.findByFacturaIdFacturaAndVersionFactura(
+                idFactura,
+                versionEsperada
+        );
+
+        if (anterior.isPresent()) {
+            return new Resultado(leer(anterior.get()), false);
         }
 
         if (!"BORRADOR".equalsIgnoreCase(factura.getEstado())) {
