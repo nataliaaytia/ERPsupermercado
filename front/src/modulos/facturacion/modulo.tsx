@@ -9,6 +9,7 @@ import AplicarNotasCredito from './paginas/AplicarNotasCredito';
 import RespuestasFacturacion from './paginas/RespuestasFacturacion';
 import ProgramarVencimientos from './paginas/ProgramarVencimientos';
 import HistorialAjustesObligaciones from './paginas/HistorialAjustesObligaciones';
+import DashboardFacturacion from './paginas/DashboardFacturacion';
 import { PaginaRegistrar } from './vistas';
 
 export const moduloFacturacion: ModuloConfig = {
@@ -66,6 +67,12 @@ export const moduloFacturacion: ModuloConfig = {
       etiqueta: 'Respuestas de Facturación',
       descripcion: 'Consulta las respuestas de aceptación o rechazo vinculadas con cada solicitud de envío.',
       elemento: <RespuestasFacturacion />,
+    },
+    {
+      ruta: 'dashboard-control-facturacion',
+      etiqueta: 'Control de facturación (KPI-06)',
+      descripcion: 'Mide la proporción de facturas conciliadas correctamente y consulta el detalle de matching vigente.',
+      elemento: <DashboardFacturacion />,
     },
     {
       ruta: 'dashboard',

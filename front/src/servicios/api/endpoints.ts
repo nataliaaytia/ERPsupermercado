@@ -122,5 +122,6 @@ export const endpoints = {
       `${F}/api/facturas/${idFactura}/envios-facturacion`, // GET
     respuestasFactura: (idFactura: number) =>
       `${F}/api/facturas/${idFactura}/respuesta-facturacion`, // GET
+    dashboardKpi06: `${F}/api/dashboard/facturacion/kpi-06`, // GET
   },
 };
