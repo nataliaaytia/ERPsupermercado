@@ -731,6 +731,126 @@ microservicio y que la nota se haya registrado y validado en backend.
   `front/src/modulos/facturacion/modulo.tsx`,
   `front/src/servicios/api/endpoints.ts` y este documento.
 
+## Consulta de obligaciones vencidas y próximas a vencer
+
+### Estado de la implementación
+
+- **Implementado en frontend:** sección `Seguimiento de vencimientos`, filtros
+  por estado, fecha de corte y días de anticipación, tabla de obligaciones,
+  importes y estados de carga, error y resultado vacío.
+- **Implementado en backend:** consulta `GET /api/facturas/vencimientos`, con
+  clasificación, filtrado, saldo pendiente efectivo y exclusión de facturas
+  anuladas, saldadas o sin saldo.
+- El frontend no mantiene un listado local ni calcula el saldo o la
+  clasificación. Presenta la respuesta de Facturación y valida que sus
+  identificadores no estén duplicados y que las filas respeten el filtro.
+
+### Archivos involucrados
+
+- Creados: `front/src/modulos/facturacion/paginas/SeguimientoVencimientos.tsx`
+  y `front/src/modulos/facturacion/paginas/SeguimientoVencimientos.css`.
+- Modificados: `front/src/modulos/facturacion/modulo.tsx`,
+  `front/src/modulos/facturacion/servicios/vencimientosApi.ts`,
+  `front/src/modulos/facturacion/tipos/index.ts`,
+  `front/src/servicios/api/endpoints.ts` y este documento.
+- La vista se registra en la sección Facturación como **Seguimiento de
+  vencimientos**. El servicio reutiliza validaciones de las obligaciones que
+  ya consume `ProgramarVencimientos`; el endpoint y la configuración del
+  cliente HTTP siguen el patrón existente.
+
+### Contrato existente
+
+El endpoint implementado por Backend es:
+
+```http
+GET /api/facturas/vencimientos
+```
+
+Parámetros de consulta opcionales:
+
+| Parámetro | Valores / formato | Uso |
+| --- | --- | --- |
+| `estadoVencimiento` | `TODOS`, `VENCIDA`, `PROXIMA`, `EN_PLAZO`, `SIN_PROGRAMAR` | Filtra la clasificación. |
+| `fechaCorte` | `YYYY-MM-DD` (`LocalDate`) | Fecha usada para clasificar. |
+| `diasProximo` | Entero no negativo | Ventana de anticipación en días. |
+| `idProveedor` | Identificador | Filtro opcional de proveedor. |
+| `fechaDesde`, `fechaHasta` | `YYYY-MM-DD` | Límites opcionales de emisión, según el servicio Backend. |
+
+La vista actual envía `estadoVencimiento`, `fechaCorte` y `diasProximo` para
+cada consulta. Inicia con `TODOS`, la fecha local actual y **7 días**. Siete
+días es el valor predeterminado del `SeguimientoVencimientosService` backend,
+no una regla nueva del frontend. La ventana se puede cambiar y se acepta cero.
+El uso de fecha ISO sin conversión horaria evita desplazar el corte de tipo
+`LocalDate`.
+
+Backend clasifica cada obligación respecto del corte:
+
+- Sin fecha: `SIN_PROGRAMAR`.
+- Fecha anterior al corte: `VENCIDA`.
+- Fecha desde el corte hasta `fechaCorte + diasProximo`, ambos extremos
+  incluidos: `PROXIMA`.
+- Fecha posterior a la ventana: `EN_PLAZO`.
+- Una obligación con vencimiento exactamente en el corte no se clasifica como
+  vencida; con ventana cero queda en `PROXIMA`.
+
+El repositorio excluye estados `ANULADA` y `SALDADA` y exige saldo efectivo
+positivo. El saldo efectivo procede de `saldoPendiente` cuando está disponible
+y, en su defecto, del importe total. La aplicación confirmada de una nota de
+crédito actualiza ese saldo; una nota pendiente no se resta. El frontend muestra
+`saldoPendiente` devuelto por Backend y no intenta recalcularlo.
+
+### Datos de respuesta
+
+La respuesta existente `SeguimientoVencimientosResponse` contiene los
+parámetros de corte (`fechaCorte`, `diasProximo` y
+`filtroEstadoVencimiento`), los contadores por estado, los totales
+(`montoTotalVencido`, `montoTotalProximo`, `montoTotalEnPlazo` y
+`saldoTotalPendiente`) y `obligaciones`.
+
+Cada elemento de `obligaciones` contiene:
+
+| Campo | Descripción |
+| --- | --- |
+| `idFactura` | Identificador de la obligación/factura; clave de deduplicación en la vista. |
+| `numeroFactura`, `idOrden` | Referencia de factura y orden de compra. |
+| `idProveedor`, `nitProveedor`, `razonSocialProveedor` | Identificación del proveedor. |
+| `fechaEmision`, `fechaVencimiento` | Fechas ISO; el vencimiento puede ser `null`. |
+| `condicionPago` | Condición de pago, puede ser `null`. |
+| `moneda`, `montoTotal` | Moneda e importe original; pueden venir `null` si no están disponibles. |
+| `saldoPendiente` | Saldo efectivo consolidado por Backend. |
+| `estadoFactura` | Estado de la factura; las anuladas y saldadas no deben estar en la lista. |
+| `estadoVencimiento` | `VENCIDA`, `PROXIMA`, `EN_PLAZO` o `SIN_PROGRAMAR`. |
+| `diasDiferencia` | Días respecto al corte; negativo indica atraso y positivo, días restantes. |
+| `prioridad` | Prioridad asignada por el servicio backend. |
+
+`totalObligaciones` y `saldoTotalPendiente` representan el listado después del
+filtro de estado seleccionado. Los contadores y montos por categoría del
+resumen se calculan antes de ese filtro específico; no deben interpretarse
+como los conteos de las filas visibles. La vista presenta el total de filas
+filtradas y su saldo consolidado, además del corte y la ventana reportados.
+
+### Integración y responsabilidades
+
+- El servicio frontend consulta el endpoint existente, valida el corte y los
+  parámetros recibidos, exige saldos positivos y estados compatibles con la
+  presencia de fecha de vencimiento, y rechaza filas duplicadas o ajenas al
+  filtro.
+- La respuesta es la fuente de verdad para saldos, estados y resumen. Si el
+  backend devuelve una respuesta inválida o un error HTTP (incluyendo
+  autorización), la vista muestra el error en lugar de tratar datos anteriores
+  como actuales.
+- Backend debe seguir consolidando saldos considerando solo notas aplicadas,
+  excluir estados anulados/saldados y obligaciones sin saldo, clasificar cada
+  obligación una sola vez al corte y devolver conteos/totales consistentes con
+  la selección vigente.
+- La política de autorización efectiva para consultar obligaciones financieras
+  debe ser aplicada y documentada por Backend; la vista no inventa roles ni
+  considera la mera presencia de la ruta como autorización.
+- No se requiere un endpoint nuevo para esta funcionalidad mientras el
+  contrato descrito permanezca disponible. Si cambia la regla del período de
+  anticipación, el valor se debe configurar/consolidar en Backend y documentar
+  junto con la respuesta.
+
 ## Programación de vencimientos de obligaciones
 
 ### Estado actual en el frontend

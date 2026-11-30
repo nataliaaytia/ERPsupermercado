@@ -10,6 +10,7 @@ import RespuestasFacturacion from './paginas/RespuestasFacturacion';
 import ProgramarVencimientos from './paginas/ProgramarVencimientos';
 import HistorialAjustesObligaciones from './paginas/HistorialAjustesObligaciones';
 import DashboardFacturacion from './paginas/DashboardFacturacion';
+import SeguimientoVencimientos from './paginas/SeguimientoVencimientos';
 import { PaginaRegistrar } from './vistas';
 
 export const moduloFacturacion: ModuloConfig = {
@@ -55,6 +56,12 @@ export const moduloFacturacion: ModuloConfig = {
       etiqueta: 'Programar vencimientos',
       descripcion: 'Programa o reprograma vencimientos de obligaciones y consulta su historial.',
       elemento: <ProgramarVencimientos />,
+    },
+    {
+      ruta: 'seguimiento-vencimientos',
+      etiqueta: 'Seguimiento de vencimientos',
+      descripcion: 'Consulta obligaciones vencidas, próximas y en plazo según fecha de corte y anticipación.',
+      elemento: <SeguimientoVencimientos />,
     },
     {
       ruta: 'envio-facturacion',
