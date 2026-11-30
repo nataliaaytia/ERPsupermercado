@@ -730,3 +730,160 @@ microservicio y que la nota se haya registrado y validado en backend.
 - Modificados: `front/src/modulos/facturacion/tipos/index.ts`,
   `front/src/modulos/facturacion/modulo.tsx`,
   `front/src/servicios/api/endpoints.ts` y este documento.
+
+## Programación de vencimientos de obligaciones
+
+### Estado actual en el frontend
+
+- La sección **Programar vencimientos** está disponible en
+  `/facturacion/programar-vencimientos`.
+- `paginas/ProgramarVencimientos.tsx` consulta obligaciones activas con saldo
+  desde el backend. Presenta proveedor, factura, orden, fecha de emisión,
+  importe, saldo, condición y fecha de vencimiento registrada.
+- La pantalla distingue una fecha calculada de una fecha autorizada manual.
+  Calcula la vista previa con `catalogos.condicionesPagoFactura` y
+  `sumarDias`; la fecha y condición definitivas se consideran guardadas solo
+  tras validar la respuesta del PUT backend.
+- La selección de condición contempla `CONTADO`, créditos a 15, 30, 45 y 60
+  días, y `PERSONALIZADA`. Esta última requiere fecha manual. Los plazos
+  ofrecidos corresponden a las reglas ya implementadas en el servicio backend;
+  no se calcula un plazo comercial distinto.
+- El formulario exige motivo para una programación manual y para modificar
+  una obligación que ya tiene vencimiento. Comprueba factura/fecha de emisión,
+  condición reconocida y fecha válida no anterior a la emisión. El usuario
+  autenticado se envía como responsable.
+- Después de guardar, la pantalla muestra la respuesta confirmada por backend,
+  vuelve a consultar obligaciones e historial y permite actualizar ambos
+  explícitamente. Si falla el refresco posterior al PUT, mantiene visible el
+  valor confirmado y muestra un error de actualización, no una confirmación
+  ficticia.
+- El importe original y el saldo son de solo lectura y no se cambian al
+  programar. La consulta utiliza los IDs canónicos del microservicio; la
+  pantalla no usa facturas locales ni almacén `localStorage` como fuente de
+  verdad para obligaciones o trazabilidad.
+
+### Tipos y solicitud
+
+Los tipos de transporte están en
+`front/src/modulos/facturacion/tipos/index.ts`:
+
+- `ObligacionVencimientoApi`: resumen de la factura/obligación, saldo,
+  proveedor, emisión y condición/vencimiento actuales.
+- `SolicitudProgramacionVencimiento`: datos enviados para calcular o autorizar
+  el vencimiento.
+- `VencimientoFacturaApi`: respuesta de programación y registro del historial.
+- `TipoProgramacionVencimiento`: `CALCULADA` o `AUTORIZADA_MANUAL`.
+
+El frontend envía a `PUT /api/facturas/{idFactura}/vencimiento`:
+
+```json
+{
+  "condicionPago": "CREDITO_30",
+  "usuarioResponsable": "Nombre del usuario",
+  "motivo": "Reprogramación autorizada"
+}
+```
+
+Para una fecha autorizada manualmente incluye `fechaVencimientoManual` en
+formato `YYYY-MM-DD`; `motivo` es obligatorio para la fecha manual y cuando la
+factura ya tenía vencimiento. `condicionPago` y `usuarioResponsable` son
+obligatorios según `ProgramarVencimientoRequest`. No se envían importes,
+proveedor, saldo ni un estado: el backend identifica la factura mediante el
+`idFactura` de la ruta, valida sus datos persistidos y calcula/actualiza el
+vencimiento.
+
+La respuesta REST actual `VencimientoFacturaResponse` incluye:
+
+```json
+{
+  "idHistorial": 17,
+  "idFactura": 8,
+  "numeroFactura": "FAC-008",
+  "fechaEmision": "2026-11-20",
+  "condicionPago": "CREDITO_30",
+  "fechaVencimiento": "2026-12-20",
+  "tipoProgramacion": "CALCULADA",
+  "montoTotal": 1250.5,
+  "saldoPendiente": 1250.5,
+  "estadoFactura": "VALIDADA",
+  "motivo": "Programación automática según condición CREDITO_30",
+  "usuarioResponsable": "Nombre del usuario",
+  "fechaCambio": "2026-11-29T12:00:00",
+  "mensaje": "Vencimiento programado correctamente (CALCULADA)."
+}
+```
+
+### Condiciones, relaciones y validaciones
+
+- La obligación es una factura de proveedor identificada por `idFactura`;
+  backend devuelve `idProveedor`, `razonSocialProveedor` e `idOrden` en el
+  resumen de seguimiento. La factura aporta fecha de emisión, condición,
+  vencimiento, importe y saldo.
+- Las condiciones calculadas del backend son `CONTADO` (0 días),
+  `CREDITO_15` (15), `CREDITO_30` (30), `CREDITO_45` (45) y `CREDITO_60` (60).
+  `PERSONALIZADA` solo se admite junto a `fechaVencimientoManual` y se
+  registra como `AUTORIZADA_MANUAL`; las demás condiciones se calculan y se
+  registran como `CALCULADA`.
+- Backend rechaza facturas sin fecha de emisión y facturas `ANULADA` o
+  `SALDADA`; valida condición permitida, fecha de vencimiento igual o posterior
+  a emisión y motivo requerido cuando se informa fecha manual o ya existía un
+  vencimiento. El frontend repite validaciones de formulario para dar
+  retroalimentación, pero backend sigue siendo la autoridad.
+- No hay una regla de fecha futura: no se añade una restricción de ese tipo.
+  Tampoco se modifica monto, saldo, estado financiero ni importe original.
+- El servicio backend ya conserva en `historial_vencimiento_factura` la
+  condición y fecha anteriores y nuevas, tipo de programación, motivo,
+  responsable y fecha de cambio. El historial se asocia a la factura por
+  `idFactura`.
+- **Brecha del DTO actual:** `VencimientoFacturaResponse` no serializa
+  `condicionPagoAnterior` ni `fechaVencimientoAnterior`, aunque la entidad de
+  historial sí los persiste. El frontend muestra cada cambio con sus nuevos
+  valores, tipo, motivo, responsable y fecha; para mostrar directamente
+  valores anteriores, el backend debe agregar esos dos campos al DTO de
+  respuesta y a su mapeo. No son campos actualmente devueltos por los GET/PUT.
+
+### Endpoints y servicios
+
+**Ya existentes en backend** (`ms-facturacion-matching`):
+
+- `GET /api/facturas/vencimientos?estadoVencimiento=TODOS` devuelve el resumen
+  de obligaciones para seguimiento; excluye facturas anuladas/saldadas y
+  permite que el backend aplique el filtro de saldo/estado correspondiente.
+- `PUT /api/facturas/{idFactura}/vencimiento` recibe
+  `ProgramarVencimientoRequest`, valida y actualiza condición/vencimiento y
+  persiste una entrada de historial en la misma operación transaccional.
+- `GET /api/facturas/{idFactura}/vencimiento/historial` devuelve los registros
+  persistidos, ordenados por fecha de cambio descendente.
+- `FacturaVencimientoService` y `SeguimientoVencimientosService` implementan
+  las reglas de cálculo, elegibilidad, validación e historial descritas arriba.
+
+**Conexión implementada en frontend**:
+
+- `servicios/api/endpoints.ts` centraliza el GET de obligaciones, PUT de
+  programación y GET de historial.
+- `servicios/vencimientosApi.ts` usa `http` compartido, valida la forma,
+  fechas, identificadores y correspondencia de `idFactura` en las respuestas.
+- `paginas/ProgramarVencimientos.tsx` gestiona carga, selección, vista previa,
+  formulario, envío, confirmación, errores y actualización del historial.
+- `paginas/ProgramarVencimientos.css` adapta la interfaz al estilo del módulo.
+- `modulo.tsx` registra la sección de programación.
+- `config/catalogos.ts` contiene también los plazos 45 y 60 días, ya permitidos
+  por el servicio backend.
+
+No se propone un endpoint nuevo para esta funcionalidad: los tres contratos
+descritos existen en el backend y están conectados desde el frontend. Para
+completar la visualización exacta del valor anterior, backend debe extender el
+DTO de historial para incluir `condicionPagoAnterior` y
+`fechaVencimientoAnterior`, con valores nulos cuando no exista estado anterior.
+Las facturas deben tener IDs canónicos coincidentes entre frontend y backend;
+los errores HTTP o de contrato se muestran sin inventar datos.
+
+### Archivos de esta funcionalidad
+
+- Creados: `front/src/modulos/facturacion/paginas/ProgramarVencimientos.tsx`,
+  `front/src/modulos/facturacion/paginas/ProgramarVencimientos.css` y
+  `front/src/modulos/facturacion/servicios/vencimientosApi.ts`.
+- Modificados: `front/src/modulos/facturacion/modulo.tsx`,
+  `front/src/modulos/facturacion/tipos/index.ts`,
+  `front/src/config/catalogos.ts`, `front/src/servicios/api/endpoints.ts` y
+  este documento.

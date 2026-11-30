@@ -111,6 +111,11 @@ export const endpoints = {
     aplicarNotaCredito: `${F}/api/notas-credito/aplicar`, // POST
     historialAjustesObligacion: (idFactura: number) =>
       `${F}/api/facturas/${idFactura}/historial-ajustes`, // GET
+    vencimientos: `${F}/api/facturas/vencimientos?estadoVencimiento=TODOS`, // GET
+    programarVencimiento: (idFactura: number) =>
+      `${F}/api/facturas/${idFactura}/vencimiento`, // PUT
+    historialVencimiento: (idFactura: number) =>
+      `${F}/api/facturas/${idFactura}/vencimiento/historial`, // GET
     enviarFactura: (idFactura: number) =>
       `${F}/api/facturas/${idFactura}/enviar-facturacion`, // POST
     enviosFactura: (idFactura: number) =>

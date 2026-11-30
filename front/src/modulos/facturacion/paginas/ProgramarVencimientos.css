@@ -1,0 +1,96 @@
+.programar-vencimientos {
+  display: grid;
+  gap: 1rem;
+}
+
+.programar-vencimientos__formulario {
+  gap: 1rem;
+}
+
+.programar-vencimientos__formulario h3,
+.programar-vencimientos__historial h3 {
+  margin: 0;
+}
+
+.programar-vencimientos__datos {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem 1rem;
+  margin: 0;
+}
+
+.programar-vencimientos__datos > div {
+  min-width: 0;
+}
+
+.programar-vencimientos__datos dt {
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+}
+
+.programar-vencimientos__datos dd {
+  margin: 0.2rem 0 0;
+  overflow-wrap: anywhere;
+}
+
+.programar-vencimientos__form {
+  display: grid;
+  gap: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border-color);
+}
+
+.programar-vencimientos__campos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.programar-vencimientos__campos small {
+  font-weight: 400;
+}
+
+.programar-vencimientos__calculada output {
+  min-height: 2.7rem;
+  padding: 0.65rem 0;
+  font-weight: 600;
+}
+
+.programar-vencimientos__motivo {
+  grid-column: 1 / -1;
+}
+
+.programar-vencimientos__resumen {
+  padding: 0.8rem 1rem;
+  border-left: 3px solid var(--info);
+  border-radius: var(--radius-sm);
+  background: var(--bg-primary);
+}
+
+.programar-vencimientos__historial {
+  display: grid;
+  gap: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border-color);
+}
+
+.programar-vencimientos__historial table {
+  min-width: 900px;
+}
+
+@media (max-width: 850px) {
+  .programar-vencimientos__datos {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .programar-vencimientos__datos,
+  .programar-vencimientos__campos {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .programar-vencimientos__motivo {
+    grid-column: auto;
+  }
+}

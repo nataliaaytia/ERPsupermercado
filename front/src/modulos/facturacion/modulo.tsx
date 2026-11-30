@@ -7,6 +7,7 @@ import EnvioFacturacion from './paginas/EnvioFacturacion';
 import NotasCredito from './paginas/NotasCredito';
 import AplicarNotasCredito from './paginas/AplicarNotasCredito';
 import RespuestasFacturacion from './paginas/RespuestasFacturacion';
+import ProgramarVencimientos from './paginas/ProgramarVencimientos';
 import { PaginaRegistrar } from './vistas';
 
 export const moduloFacturacion: ModuloConfig = {
@@ -40,6 +41,12 @@ export const moduloFacturacion: ModuloConfig = {
       etiqueta: 'Aplicar notas de crédito',
       descripcion: 'Aplica notas validadas a obligaciones de compra y consulta el saldo y movimiento confirmados por backend.',
       elemento: <AplicarNotasCredito />,
+    },
+    {
+      ruta: 'programar-vencimientos',
+      etiqueta: 'Programar vencimientos',
+      descripcion: 'Programa o reprograma vencimientos de obligaciones y consulta su historial.',
+      elemento: <ProgramarVencimientos />,
     },
     {
       ruta: 'envio-facturacion',
