@@ -22,6 +22,9 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
 import com.sonic.erp.facturacionmatching.dto.response.FacturaDetalleResponse;
 import com.sonic.erp.facturacionmatching.service.DetalleFacturaService;
+import com.sonic.erp.facturacionmatching.dto.response.BusquedaFacturasResponse;
+import com.sonic.erp.facturacionmatching.service.BusquedaFacturasService;
+import org.springframework.web.bind.annotation.RequestParam;
 
 @RestController
 @RequestMapping("/api/facturas")
@@ -32,6 +35,7 @@ public class FacturaProveedorController {
     private final ImportesFacturaService importes;
     private final EdicionFacturaService edicion;
     private final DetalleFacturaService detalle;
+    private final BusquedaFacturasService busqueda;
 
     @PostMapping
     public ResponseEntity<RegistrarFacturaResponse> registrar(
@@ -66,5 +70,16 @@ public class FacturaProveedorController {
     @GetMapping("/{idFactura}")
     public FacturaDetalleResponse consultarDetalle(@PathVariable Long idFactura) {
         return detalle.consultar(idFactura);
+    }
+
+    @GetMapping
+    public BusquedaFacturasResponse buscar(
+            @RequestParam(name = "proveedor", required = false) String proveedor,
+            @RequestParam(name = "numero", required = false) String numero,
+            @RequestParam(name = "estado", required = false) String estado,
+            @RequestParam(name = "pagina", defaultValue = "1") int pagina,
+            @RequestParam(name = "tamano", defaultValue = "5") int tamano
+    ) {
+        return busqueda.buscar(proveedor, numero, estado, pagina, tamano);
     }
 }
