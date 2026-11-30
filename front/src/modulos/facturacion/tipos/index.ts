@@ -231,6 +231,16 @@ export interface SolicitudAplicacionNotaCredito {
   observacion?: string;
 }
 
+export type EstadoVencimientoApi =
+  | 'VENCIDA'
+  | 'PROXIMA'
+  | 'EN_PLAZO'
+  | 'SIN_PROGRAMAR';
+
+export type FiltroEstadoVencimientoApi =
+  | 'TODOS'
+  | EstadoVencimientoApi;
+
 export type TipoProgramacionVencimiento =
   | 'CALCULADA'
   | 'AUTORIZADA_MANUAL';
@@ -249,13 +259,31 @@ export interface ObligacionVencimientoApi {
   montoTotal: number | null;
   saldoPendiente: number;
   estadoFactura: string;
-  estadoVencimiento: string;
+  estadoVencimiento: EstadoVencimientoApi;
   diasDiferencia: number | null;
   prioridad: string;
 }
 
 export interface ResumenVencimientosApi {
+  fechaCorte: string;
+  diasProximo: number;
+  filtroEstadoVencimiento: FiltroEstadoVencimientoApi;
+  totalObligaciones: number;
+  cantidadVencidas: number;
+  cantidadProximas: number;
+  cantidadEnPlazo: number;
+  cantidadSinProgramar: number;
+  montoTotalVencido: number;
+  montoTotalProximo: number;
+  montoTotalEnPlazo: number;
+  saldoTotalPendiente: number;
   obligaciones: ObligacionVencimientoApi[];
+}
+
+export interface FiltroSeguimientoVencimientosApi {
+  estadoVencimiento: FiltroEstadoVencimientoApi;
+  fechaCorte: string;
+  diasProximo: number;
 }
 
 export interface SolicitudProgramacionVencimiento {

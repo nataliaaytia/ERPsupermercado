@@ -1,7 +1,10 @@
 import { endpoints } from '../../../servicios/api/endpoints';
 import { http } from '../../../servicios/api/clienteHttp';
 import type {
+  EstadoVencimientoApi,
+  FiltroSeguimientoVencimientosApi,
   ObligacionVencimientoApi,
+  ResumenVencimientosApi,
   SolicitudProgramacionVencimiento,
   VencimientoFacturaApi,
 } from '../tipos';
@@ -26,6 +29,21 @@ function fechaValida(valor: string): boolean {
   );
 }
 
+function esEstadoVencimiento(valor: unknown): valor is EstadoVencimientoApi {
+  return (
+    valor === 'VENCIDA' ||
+    valor === 'PROXIMA' ||
+    valor === 'EN_PLAZO' ||
+    valor === 'SIN_PROGRAMAR'
+  );
+}
+
+function esFiltroVencimiento(
+  valor: unknown,
+): valor is FiltroSeguimientoVencimientosApi['estadoVencimiento'] {
+  return valor === 'TODOS' || esEstadoVencimiento(valor);
+}
+
 function esObligacion(valor: unknown): valor is ObligacionVencimientoApi {
   if (!registro(valor)) return false;
   return (
@@ -44,7 +62,7 @@ function esObligacion(valor: unknown): valor is ObligacionVencimientoApi {
     (numeroFinito(valor.montoTotal) || valor.montoTotal === null) &&
     numeroFinito(valor.saldoPendiente) &&
     typeof valor.estadoFactura === 'string' &&
-    typeof valor.estadoVencimiento === 'string' &&
+    esEstadoVencimiento(valor.estadoVencimiento) &&
     (typeof valor.diasDiferencia === 'number' ||
       valor.diasDiferencia === null) &&
     typeof valor.prioridad === 'string'
@@ -66,14 +84,16 @@ function validarObligacion(
     valor.idProveedor <= 0 ||
     !valor.numeroFactura.trim() ||
     !valor.razonSocialProveedor.trim() ||
-    valor.saldoPendiente < 0 ||
+    valor.saldoPendiente <= 0 ||
     (valor.montoTotal !== null && valor.montoTotal < 0) ||
     !valor.estadoFactura.trim() ||
-    !valor.estadoVencimiento.trim() ||
+    ['ANULADA', 'SALDADA'].includes(valor.estadoFactura.trim().toUpperCase()) ||
     !valor.prioridad.trim() ||
     !fechaValida(valor.fechaEmision) ||
     (valor.fechaVencimiento !== null &&
-      !fechaValida(valor.fechaVencimiento))
+      !fechaValida(valor.fechaVencimiento)) ||
+    (valor.fechaVencimiento === null) !==
+      (valor.estadoVencimiento === 'SIN_PROGRAMAR')
   ) {
     throw new Error(
       'El backend devolvió una obligación con identificadores, fechas o importes inválidos.',
@@ -135,6 +155,109 @@ function validarRespuestaVencimiento(
   return valor;
 }
 
+function validarObligaciones(
+  valores: unknown[],
+  estadoFiltro?: FiltroSeguimientoVencimientosApi['estadoVencimiento'],
+): ObligacionVencimientoApi[] {
+  const obligaciones = valores.map(validarObligacion);
+  const ids = new Set<number>();
+  for (const obligacion of obligaciones) {
+    if (
+      ids.has(obligacion.idFactura) ||
+      (estadoFiltro !== undefined &&
+        estadoFiltro !== 'TODOS' &&
+        obligacion.estadoVencimiento !== estadoFiltro)
+    ) {
+      throw new Error(
+        'El backend devolvió obligaciones duplicadas o fuera del filtro solicitado.',
+      );
+    }
+    ids.add(obligacion.idFactura);
+  }
+  return obligaciones;
+}
+
+function esResumenVencimientos(
+  valor: unknown,
+): valor is ResumenVencimientosApi {
+  if (!registro(valor)) return false;
+  return (
+    typeof valor.fechaCorte === 'string' &&
+    typeof valor.diasProximo === 'number' &&
+    esFiltroVencimiento(valor.filtroEstadoVencimiento) &&
+    typeof valor.totalObligaciones === 'number' &&
+    typeof valor.cantidadVencidas === 'number' &&
+    typeof valor.cantidadProximas === 'number' &&
+    typeof valor.cantidadEnPlazo === 'number' &&
+    typeof valor.cantidadSinProgramar === 'number' &&
+    numeroFinito(valor.montoTotalVencido) &&
+    numeroFinito(valor.montoTotalProximo) &&
+    numeroFinito(valor.montoTotalEnPlazo) &&
+    numeroFinito(valor.saldoTotalPendiente) &&
+    Array.isArray(valor.obligaciones)
+  );
+}
+
+function enteroNoNegativo(valor: number): boolean {
+  return Number.isSafeInteger(valor) && valor >= 0;
+}
+
+export async function consultarSeguimientoVencimientos(
+  filtro: FiltroSeguimientoVencimientosApi,
+): Promise<ResumenVencimientosApi> {
+  if (
+    !esFiltroVencimiento(filtro.estadoVencimiento) ||
+    !fechaValida(filtro.fechaCorte) ||
+    !Number.isSafeInteger(filtro.diasProximo) ||
+    filtro.diasProximo < 0
+  ) {
+    throw new Error(
+      'El filtro de vencimiento, fecha de corte o anticipación no es válido.',
+    );
+  }
+
+  const parametros = new URLSearchParams({
+    estadoVencimiento: filtro.estadoVencimiento,
+    fechaCorte: filtro.fechaCorte,
+    diasProximo: String(filtro.diasProximo),
+  });
+  const respuesta = await http.get<unknown>(
+    `${endpoints.facturacion.seguimientoVencimientos}?${parametros.toString()}`,
+  );
+  if (!esResumenVencimientos(respuesta)) {
+    throw new Error('El backend devolvió un resumen de vencimientos inválido.');
+  }
+
+  if (
+    !fechaValida(respuesta.fechaCorte) ||
+    respuesta.fechaCorte !== filtro.fechaCorte ||
+    respuesta.diasProximo !== filtro.diasProximo ||
+    respuesta.filtroEstadoVencimiento !== filtro.estadoVencimiento ||
+    !enteroNoNegativo(respuesta.totalObligaciones) ||
+    respuesta.totalObligaciones !== respuesta.obligaciones.length ||
+    !enteroNoNegativo(respuesta.cantidadVencidas) ||
+    !enteroNoNegativo(respuesta.cantidadProximas) ||
+    !enteroNoNegativo(respuesta.cantidadEnPlazo) ||
+    !enteroNoNegativo(respuesta.cantidadSinProgramar) ||
+    respuesta.montoTotalVencido < 0 ||
+    respuesta.montoTotalProximo < 0 ||
+    respuesta.montoTotalEnPlazo < 0 ||
+    respuesta.saldoTotalPendiente < 0
+  ) {
+    throw new Error(
+      'El resumen de vencimientos no coincide con los filtros o contiene importes inválidos.',
+    );
+  }
+
+  return {
+    ...respuesta,
+    obligaciones: validarObligaciones(
+      respuesta.obligaciones,
+      filtro.estadoVencimiento,
+    ),
+  };
+}
+
 export async function consultarObligacionesConSaldo(): Promise<
   ObligacionVencimientoApi[]
 > {
@@ -145,7 +268,7 @@ export async function consultarObligacionesConSaldo(): Promise<
   ) {
     throw new Error('El backend devolvió un listado de vencimientos inválido.');
   }
-  return respuesta.obligaciones.map(validarObligacion);
+  return validarObligaciones(respuesta.obligaciones);
 }
 
 export async function programarVencimientoFactura(

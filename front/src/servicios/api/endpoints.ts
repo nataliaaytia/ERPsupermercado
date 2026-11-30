@@ -112,6 +112,7 @@ export const endpoints = {
     historialAjustesObligacion: (idFactura: number) =>
       `${F}/api/facturas/${idFactura}/historial-ajustes`, // GET
     vencimientos: `${F}/api/facturas/vencimientos?estadoVencimiento=TODOS`, // GET
+    seguimientoVencimientos: `${F}/api/facturas/vencimientos`, // GET with filters
     programarVencimiento: (idFactura: number) =>
       `${F}/api/facturas/${idFactura}/vencimiento`, // PUT
     historialVencimiento: (idFactura: number) =>
