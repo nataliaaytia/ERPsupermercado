@@ -170,6 +170,67 @@ export interface NotaCredito {
   fechaRegistro: string;
 }
 
+export type EstadoNotaCreditoBackend =
+  | 'PENDIENTE'
+  | 'VALIDADA'
+  | 'APLICADA'
+  | 'ANULADA';
+
+export interface NotaAjusteObligacionApi {
+  idNota: number;
+  numeroNota: string;
+  idDevolucion: number | null;
+  fechaNota: string;
+  motivo: string;
+  monto: number;
+  estado: EstadoNotaCreditoBackend;
+  aplicadaEnSaldo: boolean;
+}
+
+export interface AplicacionNotaCreditoApi {
+  idMovimiento: number;
+  idFactura: number;
+  numeroFactura: string;
+  idNota: number;
+  numeroNota: string;
+  saldoAnterior: number;
+  montoDescontado: number;
+  saldoNuevo: number;
+  estadoFactura: string;
+  estadoNota: string;
+  fechaAplicacion: string;
+  idempotente: boolean;
+  mensaje: string;
+}
+
+export interface HistorialAjustesObligacionApi {
+  idFactura: number;
+  numeroFactura: string;
+  idOrden: number;
+  idProveedor: number;
+  razonSocialProveedor: string;
+  fechaEmision: string;
+  fechaVencimiento: string | null;
+  moneda: string;
+  estadoFactura: string;
+  montoOriginalFactura: number;
+  totalNotasAplicadas: number;
+  totalNotasPendientesPorAplicar: number;
+  saldoResultante: number | null;
+  permisoVerSaldo: boolean;
+  rolConsultante: string;
+  cantidadNotasTotal: number;
+  cantidadMovimientosAplicados: number;
+  notasCredito: NotaAjusteObligacionApi[];
+  movimientosFinancieros: AplicacionNotaCreditoApi[];
+}
+
+export interface SolicitudAplicacionNotaCredito {
+  idNota: number;
+  usuarioResponsable?: string;
+  observacion?: string;
+}
+
 export interface DatosRegistroNotaCredito {
   numeroNota: string;
   idProveedor: number;

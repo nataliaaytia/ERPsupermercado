@@ -543,3 +543,190 @@ la respuesta mediante el GET descrito arriba.
   `front/src/modulos/facturacion/paginas/ValidacionFacturas.tsx`,
   `front/src/servicios/api/endpoints.ts`,
   `front/src/estado/almacenCompras.ts` y este documento.
+
+## Aplicación de notas de crédito y actualización de obligaciones
+
+### Estado actual en el frontend
+
+- La sección **Aplicar notas de crédito** está disponible en
+  `/facturacion/aplicar-notas-credito`.
+- `AplicarNotasCredito.tsx` consulta el historial backend de cada factura
+  conocida por el almacén local. Muestra las notas y el estado de la
+  obligación, y habilita la confirmación solo para una nota `VALIDADA` cuyo
+  proveedor coincida con el de la factura local (si está disponible) y cuyo
+  importe completo no exceda el saldo visible.
+- `aplicacionNotaCreditoApi.ts` valida los datos del historial y del movimiento.
+  La aplicación se confirma en UI únicamente después de recibir la respuesta
+  del POST y volver a consultar el historial, verificando el estado aplicado,
+  el movimiento asociado y el saldo no negativo.
+- La UI no descuenta el saldo ni cambia el estado de la factura local antes de
+  la respuesta. Si el POST se confirma pero falla la consulta de refresco, se
+  informa el identificador de movimiento y se solicita actualizar el
+  historial; repetir la misma nota es idempotente en el backend.
+- La página muestra notas pendientes de validación, validadas/aplicables,
+  aplicadas con su movimiento y las que no pueden aplicarse, por ejemplo por
+  saldo insuficiente, obligación saldada/anulada o permisos insuficientes.
+- No se utiliza `NotaCredito` local para llamar al endpoint: ese modelo usa
+  `idNotaCredito` local y estado `Pendiente de aplicación`. La aplicación
+  utiliza la nota persistida en backend (`idNota`) y su estado backend. La
+  pantalla anterior de registro todavía guarda localmente y no crea ni valida
+  una nota en backend; por ello una nota local pendiente no se puede aplicar
+  hasta que esté registrada y validada en backend.
+
+### Tipos y contratos utilizados
+
+Los tipos de transporte están en
+`front/src/modulos/facturacion/tipos/index.ts`:
+
+- `HistorialAjustesObligacionApi` representa la obligación, su saldo, notas y
+  movimientos.
+- `NotaAjusteObligacionApi` representa cada nota retornada por el historial;
+  sus estados backend son `PENDIENTE`, `VALIDADA`, `APLICADA` y `ANULADA`.
+- `AplicacionNotaCreditoApi` representa un movimiento confirmado.
+- `SolicitudAplicacionNotaCredito` representa el cuerpo que envía el frontend.
+
+El frontend envía solamente el identificador de la nota y, si hay sesión, el
+responsable:
+
+```json
+{
+  "idNota": 22,
+  "usuarioResponsable": "encargado.facturacion"
+}
+```
+
+`usuarioResponsable` es opcional; `observacion` también existe en el DTO
+backend, pero el frontend no la envía porque la interfaz actual no solicita una
+observación. El frontend no envía importe, `idFactura`, proveedor ni saldo: el
+backend debe obtener esos datos de la nota persistida y su obligación asociada.
+
+Respuesta de `POST /api/notas-credito/aplicar`:
+
+```json
+{
+  "idMovimiento": 103,
+  "idFactura": 8,
+  "numeroFactura": "FAC-008",
+  "idNota": 22,
+  "numeroNota": "NC-022",
+  "saldoAnterior": 1250.5,
+  "montoDescontado": 200.0,
+  "saldoNuevo": 1050.5,
+  "estadoFactura": "AJUSTADA_PARCIAL",
+  "estadoNota": "APLICADA",
+  "fechaAplicacion": "2026-11-29T22:50:00",
+  "idempotente": false,
+  "mensaje": "Nota de crédito aplicada correctamente."
+}
+```
+
+El historial `GET /api/facturas/{idFactura}/historial-ajustes` incluye
+identificadores de obligación (`idFactura`, `idOrden`, `idProveedor`), importe
+original, notas aplicadas/pendientes, `saldoResultante`, permiso de saldo, las
+notas y sus movimientos financieros. Cada nota incluye `idNota`,
+`numeroNota`, `idDevolucion`, `fechaNota`, `motivo`, `monto`, `estado` y
+`aplicadaEnSaldo`. Cada movimiento incluye `idMovimiento`, `idNota`,
+`idFactura`, `saldoAnterior`, `montoDescontado`, `saldoNuevo`,
+`fechaAplicacion`, estados e indicador `idempotente`. El saldo puede ser nulo
+cuando el rol no tenga permiso para consultarlo; en ese caso el frontend no
+habilita la aplicación.
+
+### Validaciones, idempotencia y estados
+
+- Solo se permite solicitar aplicación cuando el historial informa
+  `VALIDADA`, no hay movimiento previo y el saldo está autorizado y es mayor
+  que cero.
+- Nota y factura deben corresponder al mismo proveedor. El backend guarda
+  `idProveedor` y la factura relacionada en la nota; el frontend contrasta el
+  proveedor backend con el de la factura local cuando esa referencia existe.
+- Se aplica el importe total de la nota, no un importe parcial. Si supera el
+  saldo, la UI deshabilita la aplicación y el backend rechaza también la
+  solicitud. El saldo resultante debe ser no negativo.
+- El frontend bloquea confirmaciones repetidas mientras el POST está en curso.
+  El backend revisa `Idempotency-Key` y también si ya existe un movimiento para
+  `idNota`; el endpoint acepta el header opcional y, si no se envía, genera la
+  clave estable `NOTA-{idNota}`. El frontend omite el header y conserva el
+  mismo `idNota` en reintentos, por lo que una repetición devuelve el
+  movimiento existente en vez de descontar otra vez.
+- Una nota pasa `PENDIENTE` → `VALIDADA` mediante la validación backend, y
+  `VALIDADA` → `APLICADA` en la operación transaccional. `ANULADA` no es
+  aplicable. La obligación se marca `SALDADA` si queda en cero o
+  `AJUSTADA_PARCIAL` si conserva saldo.
+- Backend bloquea la nota y factura durante la aplicación, comprueba saldo y
+  estado, actualiza el saldo de la obligación y persiste un movimiento con
+  saldo anterior, importe, saldo nuevo, fecha, usuario y observación. El total
+  original de la factura no se modifica.
+- Después del POST, frontend vuelve a pedir el historial. Solo entonces
+  presenta saldo actualizado y el movimiento como resultado confirmado. No
+  escribe el saldo en `Factura` ni altera movimientos anteriores.
+
+### Endpoints: implementados y potenciales
+
+**Ya existentes en backend** (`ms-facturacion-matching`):
+
+- `POST /api/notas-credito/aplicar`, cuerpo `AplicarNotaCreditoRequest` con
+  `idNota` obligatorio, `usuarioResponsable` y `observacion` opcionales;
+  `Idempotency-Key` opcional. Devuelve `AplicacionNotaCreditoResponse`.
+- `GET /api/facturas/{idFactura}/historial-ajustes`, incluye obligación,
+  estado/saldo, notas vinculadas y movimientos. Acepta `X-Rol-Usuario`
+  opcional; el servicio usa `ENCARGADO_FACTURACION` como valor por defecto y
+  puede ocultar el saldo mediante `permisoVerSaldo`.
+- `GET /api/notas-credito/factura/{idFactura}` devuelve notas de una factura.
+- `GET /api/notas-credito/movimientos/factura/{idFactura}` devuelve sus
+  movimientos de aplicación. La pantalla usa el historial agregado, que ya
+  incluye movimientos, y no llama por separado a estos dos GET.
+- `NotaCreditoAplicacionService` valida que la nota esté `VALIDADA`, que el
+  saldo sea positivo y suficiente, y guarda aplicación/saldo/movimiento en
+  transacción. Las repeticiones por clave o por nota devuelven el movimiento
+  previo con `idempotente: true`.
+- `MovimientoAjusteSaldo` declara restricciones únicas en `id_nota` y
+  `clave_idempotencia`, además de los chequeos transaccionales del servicio,
+  para impedir movimientos duplicados.
+
+**Implementados en frontend**:
+
+- `servicios/api/endpoints.ts` declara el POST de aplicación y el GET de
+  historial.
+- `servicios/aplicacionNotaCreditoApi.ts` valida respuestas, solicita la
+  aplicación y permite verificarla contra el historial recién consultado.
+- `paginas/AplicarNotasCredito.tsx` implementa consulta, elegibilidad,
+  confirmación, errores, refresco, idempotencia visual y detalle de
+  movimientos; `paginas/AplicarNotasCredito.css` define su presentación.
+- `modulo.tsx` añade el acceso; `tipos/index.ts` declara los DTOs utilizados.
+
+No se requiere un endpoint nuevo para aplicar una nota ni para refrescar una
+obligación cuando se conoce `idFactura`: ambos contratos ya existen. El
+frontend consulta el historial de las facturas conocidas en su almacén local;
+si el backend y frontend no comparten el mismo `idFactura`, la consulta fallará
+y se mostrará el error, no se supondrá un saldo.
+
+### Brecha para listar notas sin depender de facturas locales
+
+En el estado actual, las facturas y el registro de notas de crédito del
+frontend siguen siendo locales, mientras que las notas validadas y obligaciones
+aplicables viven en backend. La pantalla consulta un historial por cada
+`idFactura` del almacén local. Para que la lista no dependa de sincronizar
+previamente ese catálogo local, se propone —no está implementado— uno de estos
+contratos:
+
+- `GET /api/notas-credito/validadas` con notas `VALIDADA` y la referencia de su
+  obligación/proveedor; o
+- `GET /api/obligaciones-compra/con-notas-aplicables` con saldo visible y
+  notas vinculadas.
+
+La respuesta tendría que incluir identificadores canónicos, proveedor,
+factura/obligación, saldo autorizado, importe de cada nota, estado y, si ya
+fue aplicada, movimiento. Backend debe derivar los permisos del principal
+autenticado (no confiar únicamente en `X-Rol-Usuario`) y garantizar
+idempotencia/consistencia transaccional. Hasta que exista el listado
+canónico, es necesario que los `idFactura` locales coincidan con los del
+microservicio y que la nota se haya registrado y validado en backend.
+
+### Archivos de esta funcionalidad
+
+- Creados: `front/src/modulos/facturacion/paginas/AplicarNotasCredito.tsx`,
+  `front/src/modulos/facturacion/paginas/AplicarNotasCredito.css` y
+  `front/src/modulos/facturacion/servicios/aplicacionNotaCreditoApi.ts`.
+- Modificados: `front/src/modulos/facturacion/tipos/index.ts`,
+  `front/src/modulos/facturacion/modulo.tsx`,
+  `front/src/servicios/api/endpoints.ts` y este documento.

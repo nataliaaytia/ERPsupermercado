@@ -1,0 +1,89 @@
+.aplicar-notas-credito {
+  display: grid;
+  gap: 1rem;
+}
+
+.aplicar-notas-credito__aviso {
+  padding: 0.8rem 1rem;
+  color: var(--text-secondary);
+  background: var(--bg-primary);
+  border-left: 3px solid var(--info);
+  border-radius: var(--radius-sm);
+}
+
+.aplicar-notas-credito__obligacion {
+  display: grid;
+  gap: 1rem;
+}
+
+.aplicar-notas-credito__obligacion h3 {
+  margin: 0;
+}
+
+.aplicar-notas-credito__datos-obligacion {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem 1rem;
+  margin: 0;
+}
+
+.aplicar-notas-credito__datos-obligacion > div {
+  min-width: 0;
+}
+
+.aplicar-notas-credito__datos-obligacion dt,
+.aplicar-notas-credito__movimiento dt {
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+}
+
+.aplicar-notas-credito__datos-obligacion dd,
+.aplicar-notas-credito__movimiento dd {
+  margin: 0.2rem 0 0;
+  overflow-wrap: anywhere;
+}
+
+.aplicar-notas-credito__tabla {
+  min-width: 1050px;
+}
+
+.aplicar-notas-credito__razon {
+  min-width: 150px;
+  margin: 0.45rem 0 0;
+  color: var(--danger);
+  font-size: 0.85rem;
+}
+
+.aplicar-notas-credito__movimiento {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 190px;
+  margin: 0;
+}
+
+.aplicar-notas-credito__confirmacion {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 260px;
+  margin-top: 0.75rem;
+  padding: 0.75rem;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--bg-primary);
+}
+
+.aplicar-notas-credito__confirmacion p {
+  margin: 0;
+}
+
+@media (max-width: 850px) {
+  .aplicar-notas-credito__datos-obligacion {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .aplicar-notas-credito__datos-obligacion {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
