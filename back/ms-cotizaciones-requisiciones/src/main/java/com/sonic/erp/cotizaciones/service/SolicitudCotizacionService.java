@@ -8,6 +8,7 @@ import com.sonic.erp.cotizaciones.entity.Requisicion;
 import com.sonic.erp.cotizaciones.entity.SolicitudCotizacion;
 import com.sonic.erp.cotizaciones.repository.RequisicionRepository;
 import com.sonic.erp.cotizaciones.repository.SolicitudCotizacionRepository;
+import java.time.ZoneId;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -123,7 +124,7 @@ public class SolicitudCotizacionService {
             );
         }
 
-        solicitud.setEstado("CERRADA");
+        solicitud.cerrarEn(LocalDate.now(ZoneId.of("America/La_Paz")));
 
         return solicitudCotizacionRepository
                 .save(solicitud)
