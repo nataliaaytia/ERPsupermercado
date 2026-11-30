@@ -1,8 +1,8 @@
 # Integración Frontend-Backend: Facturación
 
-Documento central para los contratos pendientes de integración del módulo de
-Facturación. Esta primera sección cubre el registro de notas de crédito de
-proveedores.
+Documento central para los contratos de integración del módulo de Facturación.
+Las secciones distinguen el comportamiento presente en el frontend/backend de
+las propuestas o brechas que aún requieren acuerdo.
 
 ## Registro de notas de crédito de proveedores
 
@@ -156,3 +156,215 @@ alcance de esta pantalla y requieren operaciones/reglas acordadas aparte.
   `front/src/modulos/facturacion/servicios/notasCredito.ts` y este documento.
 - Modificados: `front/src/modulos/facturacion/tipos/index.ts`,
   `front/src/modulos/facturacion/modulo.tsx` y `front/src/estado/almacenCompras.ts`.
+
+## Envío de facturas aprobadas a Facturación mediante Pub/Sub.
+
+### Estado actual en el frontend
+
+- La sección **Envío a Facturación** se encuentra en
+  `/facturacion/envio-facturacion`.
+- `EnvioFacturacion.tsx` lista facturas en estado `Validada` o `Enviada a
+  pagos` que tienen una aprobación vigente en la versión actual. La vigencia
+  reutiliza `aprobacionVigente(factura)`, que exige que coincidan la versión y
+  el último intento de matching.
+- La confirmación llama al servicio real de frontend
+  `envioFacturacionApi.ts`; no simula respuestas de publicación. La UI presenta
+  el estado devuelto por backend y conserva en el almacén compartido la última
+  respuesta consultada para sobrevivir navegación/recarga.
+- Los estados del envío se muestran separados del estado de `Factura`. El
+  frontend no cambia `Factura.estado` al recibir `PUBLICADO` ni presenta eso
+  como recepción o procesamiento por el sistema externo.
+- La UI compara la versión devuelta por backend con la versión que se confirmó.
+  Actualmente el endpoint no recibe `versionEsperada`; ver la brecha descrita
+  abajo.
+
+### Tipos y solicitud
+
+Tipos del frontend en `front/src/modulos/facturacion/tipos/index.ts`:
+
+- `EnvioFacturacionResponse`: respuesta REST del backend.
+- `SolicitudEnvioFacturacion`: respuesta adaptada para persistir y representar
+  el estado en la UI.
+- `EstadoEnvioFacturacionBackend`: estados que devuelve el backend.
+- `EstadoPublicacionEnvioFacturacion`: etiquetas presentadas por el frontend.
+
+Al backend, el frontend envía actualmente:
+
+```json
+{
+  "usuarioSolicitante": "usuario"
+}
+```
+
+La factura se identifica por el `idFactura` de la ruta. El endpoint actual no
+acepta versión ni identificadores de evento/idempotencia del cliente; backend
+obtiene la versión actual y genera esos identificadores.
+
+La respuesta REST existente `EnvioFacturacionResponse` incluye:
+
+```json
+{
+  "idSolicitud": 42,
+  "idFactura": 8,
+  "numeroFactura": "FAC-008",
+  "versionFactura": 2,
+  "eventId": "EVT-FAC-8-V2-AB12CD34",
+  "correlationId": "CORR-ORD-3-FAC-8",
+  "topicoDestino": "projects/.../topics/...",
+  "estadoEnvio": "PUBLICADO",
+  "messageIdPubSub": "pubsub-message-id",
+  "intentos": 1,
+  "fechaCreacion": "2026-11-29T12:00:00",
+  "fechaPublicacion": "2026-11-29T12:00:01",
+  "reintentoIdempotente": false,
+  "mensaje": "Factura validada registrada y publicada en Pub/Sub correctamente."
+}
+```
+
+El `idSolicitud` es asignado por la base de datos. El backend crea un `eventId`
+una vez por primera solicitud y lo conserva en reintentos; el control de
+duplicados se realiza en backend por `(idFactura, versionFactura)`. El frontend
+no genera una segunda solicitud al reintentar: vuelve a llamar el mismo
+endpoint, que recupera el registro existente.
+
+El `correlationId` actual se construye como
+`CORR-ORD-{idOrden}-FAC-{idFactura}`. Es estable para la factura, pero no
+distingue versiones. Se recomienda agregar `-V{versionFactura}` y ajustar
+consumidores/consultas de respuestas para correlacionar sin ambigüedad cuando
+se envíen varias versiones de una factura.
+
+### Estados y transiciones
+
+| Backend | Etiqueta frontend | Significado |
+| --- | --- | --- |
+| Sin solicitud | Pendiente de envío | La versión aprobada todavía no tiene solicitud conocida. Durante el POST se presenta también como operación en curso. |
+| `PENDIENTE_PUBLICACION` | Pendiente de publicación | El backend registró la solicitud, pero no confirmó publicación. |
+| `PUBLICADO` | Publicada | El backend recibió ACK de Pub/Sub; no confirma recepción ni procesamiento externo. |
+| `ERROR_PUBLICACION` | Error de publicación | El backend guardó un error de publicación; la UI permite reintentar mediante el mismo POST. |
+
+El endpoint actual responde después de llamar al publisher y esperar su
+resultado. El publicador usa Pub/Sub, pero `publish(...).get()` bloquea hasta el
+ACK; por tanto, el endpoint no implementa por sí solo una respuesta HTTP
+inmediata de trabajo en segundo plano. Para una operación verdaderamente
+asíncrona, backend debería usar outbox/worker o mecanismo equivalente y devolver
+`PENDIENTE_PUBLICACION` antes de completar la publicación.
+
+### Endpoints y servicios
+
+**Ya existentes en el backend** (`ms-facturacion-matching`):
+
+- `POST /api/facturas/{idFactura}/enviar-facturacion`, cuerpo opcional
+  `EnviarFacturaRequest.usuarioSolicitante`.
+- `GET /api/facturas/{idFactura}/envios-facturacion`, historial de respuestas
+  `EnvioFacturacionResponse`.
+- `FacturaEnvioService` valida aprobación/estado desde el backend, registra la
+  solicitud y publica `FACTURA_COMPRA_VALIDADA` usando
+  `PubSubFacturacionPublisher`.
+- `FacturaEnvioService` bloquea la factura y vuelve a usar la solicitud/eventId
+  existente para estados publicados, pendientes o fallidos; errores de
+  publicación se conservan con estado `ERROR_PUBLICACION`.
+- El backend modifica su propia factura a `ENVIADA_FACTURACION` tras un ACK.
+  Ese estado no se escribe en la factura local del frontend y no se debe
+  interpretar como confirmación del sistema consumidor.
+
+**Conexión añadida en frontend**:
+
+- `servicios/api/configuracion.ts` configura `VITE_API_FACTURACION` con
+  `/srv/facturacion` por defecto.
+- `servicios/api/endpoints.ts` centraliza POST e historial GET.
+- `servicios/envioFacturacionApi.ts` usa el cliente HTTP autenticado, adapta
+  estados del backend y guarda respuestas en `solicitudesEnvioFacturacion`.
+- En desarrollo, Vite reenvía `/srv/facturacion` a `localhost:8085`; nginx usa
+  `facturacion:8085`. El backend configura ese puerto en
+  `application.yml`.
+
+**Disponibilidad de despliegue**: el código fuente del microservicio existe,
+pero actualmente `docker-compose.yml` no declara el servicio ni su base de
+datos. Por ello, la ruta nginx requiere que el servicio `facturacion` esté
+desplegado en esa red; si no está disponible, el cliente muestra el error HTTP
+y no presenta una publicación ficticia.
+
+### Evento Pub/Sub actual
+
+`FacturaEnvioService` construye `EventoFacturaValidadaPayload`. La estructura
+actual incluye:
+
+```json
+{
+  "eventId": "EVT-FAC-8-V2-AB12CD34",
+  "correlationId": "CORR-ORD-3-FAC-8",
+  "tipoEvento": "FACTURA_COMPRA_VALIDADA",
+  "origen": "MS_FACTURACION_MATCHING",
+  "fechaEvento": "2026-11-29T12:00:00",
+  "idFactura": 8,
+  "versionFactura": 2,
+  "idOrden": 3,
+  "numeroFactura": "FAC-008",
+  "idProveedor": 12,
+  "nitProveedor": "123456",
+  "razonSocialProveedor": "Proveedor S.A.",
+  "fechaEmision": "2026-11-20",
+  "fechaVencimiento": "2026-12-20",
+  "condicionPago": "CREDITO_30",
+  "moneda": "BOB",
+  "montoTotal": 1250.5,
+  "saldoPendiente": 1250.5,
+  "estadoFactura": "VALIDADA",
+  "idValidacion": 90,
+  "resultadoValidacion": "APROBADA",
+  "fechaValidacion": "2026-11-29T11:50:00",
+  "responsableValidacion": "usuario",
+  "detalles": [
+    {
+      "idDetalle": 15,
+      "idDetalleOrden": 5,
+      "idProducto": 100,
+      "descripcion": "Producto",
+      "cantidad": 2,
+      "precio": 625.25,
+      "descuento": 0,
+      "impuestoAdicional": 0,
+      "subtotal": 1250.5
+    }
+  ]
+}
+```
+
+El publisher envía el JSON como cuerpo Pub/Sub y agrega atributos `eventId`,
+`correlationId`, `tipoEvento`, `idFactura`, `versionFactura` y `origen`.
+
+### Brechas y acuerdos necesarios
+
+- `Factura` y sus aprobaciones del frontend siguen guardándose localmente; el
+  registro del frontend no sincroniza la factura con `ms-facturacion-matching`.
+  El endpoint necesita un `idFactura` que exista en la base de datos backend.
+  Antes de producción debe acordarse cómo garantizar ese ID canónico y cómo
+  sincronizar la aprobación vigente.
+- La UI comprueba localmente estado, versión y referencia de aprobación antes
+  de enviar; backend vuelve a validar que su factura esté aprobada. Sin
+  embargo, el endpoint actual no recibe la versión confirmada. Se recomienda
+  agregar `versionEsperada` a `EnviarFacturaRequest` y rechazar la operación si
+  difiere de la versión actual bloqueada en backend.
+- La clave idempotente debe permanecer única por factura y versión y
+  transaccional en backend. `eventId` y `correlationId` no deben regenerarse en
+  reintentos. Un posible encabezado `Idempotency-Key` debe mapear a esa misma
+  clave, no crear otra solicitud.
+- Backend debe devolver en historial el error concreto de publicación
+  (`ultimoError`); actualmente el historial mapea el mensaje genérico
+  `"Registro de salida"`, aunque el POST fallido informa el error original.
+- El frontend solo considera `PUBLICADO` como ACK de Pub/Sub. La confirmación
+  del sistema consumidor debe venir por un evento/respuesta correlacionada
+  independiente. `POST /api/facturas/simular-respuesta-facturacion` es una
+  ruta simuladora existente y no se usa como confirmación real en esta UI.
+
+### Archivos de esta funcionalidad
+
+- Creados: `front/src/modulos/facturacion/paginas/EnvioFacturacion.tsx`,
+  `front/src/modulos/facturacion/paginas/EnvioFacturacion.css` y
+  `front/src/modulos/facturacion/servicios/envioFacturacionApi.ts`.
+- Modificados: `front/src/modulos/facturacion/tipos/index.ts`,
+  `front/src/modulos/facturacion/modulo.tsx`,
+  `front/src/estado/almacenCompras.ts`,
+  `front/src/servicios/api/configuracion.ts`,
+  `front/src/servicios/api/endpoints.ts`, `front/vite.config.ts`,
+  `front/nginx.conf`, `front/Dockerfile`, `front/.env.example` y este documento.

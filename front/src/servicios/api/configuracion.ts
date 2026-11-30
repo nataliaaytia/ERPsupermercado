@@ -15,11 +15,14 @@ export const configuracionApi = {
   ordenes: import.meta.env.VITE_API_ORDENES ?? '/srv/ordenes',
   /** ms-recepcion-control */
   recepcion: import.meta.env.VITE_API_RECEPCION ?? '/srv/recepcion',
+  /** ms-facturacion-matching */
+  facturacion: import.meta.env.VITE_API_FACTURACION ?? '/srv/facturacion',
 };
 
 /**
- * Módulos que trabajan contra su microservicio. Todos leen y guardan
- * únicamente en el backend (Facturación todavía no tiene microservicio).
+ * Microservicios disponibles para las operaciones integradas. El registro de
+ * facturas de compra sigue siendo local; el endpoint de envío a Facturación sí
+ * consulta el microservicio de matching.
  */
 export const conexion = {
   proveedores: true,
@@ -27,4 +30,5 @@ export const conexion = {
   cotizaciones: true,
   ordenes: true,
   recepcion: true,
+  facturacion: true,
 } as const;

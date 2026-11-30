@@ -179,3 +179,39 @@ export interface DatosRegistroNotaCredito {
   importe: string;
   motivo?: string;
 }
+
+export type EstadoPublicacionEnvioFacturacion =
+  | 'Pendiente de envío'
+  | 'Pendiente de publicación'
+  | 'Publicada'
+  | 'Error de publicación';
+
+export type EstadoEnvioFacturacionBackend =
+  | 'PENDIENTE_PUBLICACION'
+  | 'PUBLICADO'
+  | 'ERROR_PUBLICACION';
+
+export interface EnvioFacturacionResponse {
+  idSolicitud: number;
+  idFactura: number;
+  numeroFactura: string;
+  versionFactura: number;
+  eventId: string;
+  correlationId: string;
+  topicoDestino: string;
+  estadoEnvio: EstadoEnvioFacturacionBackend;
+  messageIdPubSub: string | null;
+  intentos: number;
+  fechaCreacion: string;
+  fechaPublicacion: string | null;
+  reintentoIdempotente: boolean;
+  mensaje: string;
+}
+
+export interface SolicitudEnvioFacturacion extends EnvioFacturacionResponse {
+  estadoPublicacion: Exclude<
+    EstadoPublicacionEnvioFacturacion,
+    'Pendiente de envío'
+  >;
+  fechaConsulta: string;
+}

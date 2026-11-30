@@ -17,6 +17,7 @@ export default defineConfig({
       '/srv/cotizaciones': proxy(8082, 'cotizaciones'),
       '/srv/ordenes': proxy(8083, 'ordenes'),
       '/srv/recepcion': proxy(8084, 'recepcion'),
+      '/srv/facturacion': proxy(8085, 'facturacion'),
     },
   },
 })
