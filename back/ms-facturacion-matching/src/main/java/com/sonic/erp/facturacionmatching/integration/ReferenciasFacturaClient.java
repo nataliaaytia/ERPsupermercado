@@ -60,7 +60,12 @@ public class ReferenciasFacturaClient {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record Orden(Long proveedorId, String estado, List<LineaOrden> detalles) {
+    public record Orden(
+            Long proveedorId,
+            String estado,
+            List<LineaOrden> detalles,
+            String numero
+    ) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

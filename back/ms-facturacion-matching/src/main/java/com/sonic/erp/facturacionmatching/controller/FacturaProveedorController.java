@@ -20,6 +20,8 @@ import com.sonic.erp.facturacionmatching.service.EdicionFacturaService;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
+import com.sonic.erp.facturacionmatching.dto.response.FacturaDetalleResponse;
+import com.sonic.erp.facturacionmatching.service.DetalleFacturaService;
 
 @RestController
 @RequestMapping("/api/facturas")
@@ -29,6 +31,7 @@ public class FacturaProveedorController {
     private final RegistroFacturaService registro;
     private final ImportesFacturaService importes;
     private final EdicionFacturaService edicion;
+    private final DetalleFacturaService detalle;
 
     @PostMapping
     public ResponseEntity<RegistrarFacturaResponse> registrar(
@@ -58,5 +61,10 @@ public class FacturaProveedorController {
             @PathVariable Integer version
     ) {
         return edicion.consultarVersion(idFactura, version);
+    }
+
+    @GetMapping("/{idFactura}")
+    public FacturaDetalleResponse consultarDetalle(@PathVariable Long idFactura) {
+        return detalle.consultar(idFactura);
     }
 }
