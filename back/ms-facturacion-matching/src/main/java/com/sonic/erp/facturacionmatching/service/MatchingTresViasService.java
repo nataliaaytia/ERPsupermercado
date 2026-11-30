@@ -7,6 +7,8 @@ import com.sonic.erp.facturacionmatching.exception.NegocioException;
 import com.sonic.erp.facturacionmatching.integration.ReferenciasFacturaClient;
 import com.sonic.erp.facturacionmatching.repository.FacturaProveedorRepository;
 import com.sonic.erp.facturacionmatching.repository.ValidacionMatchingRepository;
+import com.sonic.erp.facturacionmatching.repository.ToleranciaPrecioRepository;
+import com.sonic.erp.facturacionmatching.entity.ToleranciaPrecio;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -23,6 +25,7 @@ public class MatchingTresViasService {
     private final ValidacionMatchingRepository validaciones;
     private final DiscrepanciasCantidadService discrepanciasService;
     private final ReferenciasFacturaClient referencias;
+    private final ToleranciaPrecioRepository tolerancias;
 
     @Transactional
     public MatchingTresViasResponse ejecutar(Long idFactura) {
@@ -72,6 +75,7 @@ public class MatchingTresViasService {
         // Calcular total de orden
         BigDecimal totalOrden = orden.detalles().stream()
                 .map(linea -> {
+
                     if (linea.subtotal() != null) {
                         return linea.subtotal();
                     }
@@ -82,7 +86,10 @@ public class MatchingTresViasService {
                         );
                     }
 
-                    return BigDecimal.ZERO;
+                    throw new NegocioException(
+                            "Una línea de la orden no tiene subtotal ni precio y cantidad válidos.",
+                            HttpStatus.UNPROCESSABLE_ENTITY
+                    );
                 })
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
@@ -98,12 +105,48 @@ public class MatchingTresViasService {
         // Ejecutar análisis de cantidades y recepciones
         var analisis = discrepanciasService.analizar(idFactura);
 
-        // Comparar total de orden y total facturado
-        boolean diferenciaTotal = totalOrden.compareTo(totalFacturado) != 0;
+        // Calcular diferencia entre total facturado y total de orden
+        BigDecimal diferencia = totalFacturado.subtract(totalOrden).abs();
 
+        // Obtener tolerancia vigente
+        ToleranciaPrecio toleranciaVigente = tolerancias
+                .findTopByVigenteTrueOrderByVersionDesc()
+                .orElse(null);
+
+        BigDecimal limitePermitido = BigDecimal.ZERO;
+        String descripcionTolerancia = "Sin tolerancia configurada.";
+
+        if (toleranciaVigente != null) {
+
+            BigDecimal valorTolerancia = toleranciaVigente.getValor();
+
+            if ("ABSOLUTA".equalsIgnoreCase(toleranciaVigente.getTipo())) {
+
+                limitePermitido = valorTolerancia;
+
+                descripcionTolerancia = "Tolerancia absoluta aplicada: "
+                        + limitePermitido;
+
+            } else if ("PORCENTUAL".equalsIgnoreCase(toleranciaVigente.getTipo())) {
+
+                limitePermitido = totalOrden.abs()
+                        .multiply(valorTolerancia)
+                        .divide(BigDecimal.valueOf(100));
+
+                descripcionTolerancia = "Tolerancia porcentual aplicada: "
+                        + valorTolerancia + "% (límite "
+                        + limitePermitido + ").";
+            }
+        }
+
+        // Evaluar diferencia de precio contra tolerancia
+        boolean diferenciaDentroTolerancia =
+                diferencia.compareTo(limitePermitido) <= 0;
+
+        // Las cantidades recibidas nunca se aprueban por tolerancia de precio
         boolean conformeCantidades = analisis.conforme();
 
-        boolean conforme = conformeCantidades && !diferenciaTotal;
+        boolean conforme = conformeCantidades && diferenciaDentroTolerancia;
 
         String resultado = conforme ? "CONFORME" : "OBSERVADO";
 
@@ -112,21 +155,41 @@ public class MatchingTresViasService {
         if (!conformeCantidades) {
             observacion.append(
                     "Se encontraron diferencias en las cantidades "
-                            + "facturadas y recibidas."
+                            + "facturadas y recibidas. "
+                            + "La tolerancia de precio no aplica a cantidades."
             );
         }
 
-        if (diferenciaTotal) {
-            if (!observacion.isEmpty()) {
+        if (!diferenciaDentroTolerancia) {
+
+            if (observacion.length() > 0) {
                 observacion.append(" ");
             }
 
-            observacion.append(
-                            "El total de la factura (")
-                    .append(totalFacturado)
-                    .append(") no coincide con el total de la orden (")
-                    .append(totalOrden)
+            observacion.append("La diferencia entre factura y orden (")
+                    .append(diferencia)
+                    .append(") supera la tolerancia permitida (")
+                    .append(limitePermitido)
                     .append(").");
+        } else if (diferencia.compareTo(BigDecimal.ZERO) > 0) {
+
+            if (observacion.length() > 0) {
+                observacion.append(" ");
+            }
+
+            observacion.append("La diferencia de precio (")
+                    .append(diferencia)
+                    .append(") está dentro de la tolerancia permitida (")
+                    .append(limitePermitido)
+                    .append("). ");
+        }
+
+        if (toleranciaVigente != null) {
+            if (observacion.length() > 0) {
+                observacion.append(" ");
+            }
+
+            observacion.append(descripcionTolerancia);
         }
 
         if (conforme) {
