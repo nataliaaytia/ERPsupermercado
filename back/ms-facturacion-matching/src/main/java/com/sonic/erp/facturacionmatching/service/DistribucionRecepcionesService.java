@@ -86,7 +86,12 @@ public class DistribucionRecepcionesService {
         }
 
         /*
-         * Evita duplicar asignaciones si la factura ya fue distribuida.
+         * Liberación de reservas anteriores para permitir reevaluación.
+         *
+         * Los reintentos de una misma versión son controlados previamente
+         * por RemisionMatchingService, que devuelve la remisión existente.
+         *
+         * Las reservas CONFIRMADAS no se liberan automáticamente.
          */
         List<AsignacionRecepcion> existentes =
                 asignaciones.buscarAsignacionesActivasPorFactura(
@@ -94,11 +99,27 @@ public class DistribucionRecepcionesService {
                 );
 
         if (!existentes.isEmpty()) {
-            return construirResultadosExistentes(
-                    factura,
-                    detallesFactura,
-                    existentes
-            );
+
+            boolean tieneConfirmadas = existentes.stream()
+                    .anyMatch(a -> "CONFIRMADA".equalsIgnoreCase(a.getEstado()));
+
+            if (tieneConfirmadas) {
+                throw error(
+                        HttpStatus.CONFLICT,
+                        "La factura tiene asignaciones confirmadas. "
+                                + "No se pueden liberar automáticamente."
+                );
+            }
+
+            existentes.stream()
+                    .filter(a -> "RESERVADA".equalsIgnoreCase(a.getEstado()))
+                    .forEach(AsignacionRecepcion::liberar);
+
+            /*
+             * Fuerza que las reservas liberadas se reflejen antes
+             * de recalcular la disponibilidad de las recepciones.
+             */
+            asignaciones.flush();
         }
 
         ReferenciasFacturaClient.Orden orden =

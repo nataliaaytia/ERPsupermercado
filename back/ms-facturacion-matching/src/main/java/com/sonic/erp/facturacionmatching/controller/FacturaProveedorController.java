@@ -97,6 +97,18 @@ public class FacturaProveedorController {
                 .body(resultado.remision());
     }
 
+    @PostMapping("/{idFactura}/reevaluar-matching")
+    public ResponseEntity<RemisionMatchingResponse> reevaluarMatching(
+            @PathVariable Long idFactura,
+            @Valid @RequestBody RemitirFacturaRequest datos
+    ) {
+        var resultado = remisiones.remitir(idFactura, datos.versionEsperada());
+
+        return ResponseEntity.status(
+                resultado.creada() ? HttpStatus.CREATED : HttpStatus.OK
+        ).body(resultado.remision());
+    }
+
     @GetMapping("/{idFactura}/remisiones-matching/{version}")
     public RemisionMatchingResponse consultarRemision(
             @PathVariable Long idFactura,
