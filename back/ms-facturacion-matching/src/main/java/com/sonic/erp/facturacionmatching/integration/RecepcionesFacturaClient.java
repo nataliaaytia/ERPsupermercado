@@ -9,6 +9,7 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.LocalDate;
 import java.util.List;
 
 @Component
@@ -25,6 +26,10 @@ public class RecepcionesFacturaClient {
                 .build();
     }
 
+    /*
+     * Consulta recepciones por orden.
+     * Se conserva para HU1 y otras funcionalidades existentes.
+     */
     public List<RecepcionResumen> buscarPorOrden(Long idOrden) {
         try {
             List<RecepcionResumen> resultado = restClient.get()
@@ -43,6 +48,45 @@ public class RecepcionesFacturaClient {
         }
     }
 
+    /*
+     * Nueva consulta por período para el dashboard.
+     */
+    public List<RecepcionResumen> buscarPorPeriodo(
+            LocalDate desde,
+            LocalDate hasta
+    ) {
+        try {
+            List<RecepcionResumen> resultado = restClient.get()
+                    .uri(uriBuilder -> uriBuilder
+                            .path("/api/recepciones/buscar")
+                            .queryParamIfPresent(
+                                    "desde",
+                                    java.util.Optional.ofNullable(desde)
+                            )
+                            .queryParamIfPresent(
+                                    "hasta",
+                                    java.util.Optional.ofNullable(hasta)
+                            )
+                            .build()
+                    )
+                    .retrieve()
+                    .body(new ParameterizedTypeReference<List<RecepcionResumen>>() {});
+
+            return resultado == null ? List.of() : resultado;
+
+        } catch (RestClientException e) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_GATEWAY,
+                    "No se pudieron consultar las recepciones del período",
+                    e
+            );
+        }
+    }
+
+    /*
+     * Consulta el detalle de una recepción.
+     * Se conserva para HU1.
+     */
     public RecepcionDetalle consultarDetalle(Long idRecepcion) {
         try {
             RecepcionDetalle detalle = restClient.get()
@@ -72,6 +116,11 @@ public class RecepcionesFacturaClient {
     public record RecepcionResumen(
             Long idRecepcion,
             Long idOrden,
+            String numeroOrden,
+            Long proveedorId,
+            LocalDate fecha,
+            String documento,
+            String almacen,
             String estado
     ) {
     }
@@ -80,7 +129,13 @@ public class RecepcionesFacturaClient {
     public record RecepcionDetalle(
             Long idRecepcion,
             Long idOrden,
+            String numeroOrden,
+            Long proveedorId,
+            LocalDate fecha,
+            String documento,
+            String almacen,
             String estado,
+            String observacion,
             List<LineaRecepcion> detalles
     ) {
     }
