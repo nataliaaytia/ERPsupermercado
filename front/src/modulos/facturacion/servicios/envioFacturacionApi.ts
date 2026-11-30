@@ -14,6 +14,8 @@ function estadoPublicacion(
     case 'PENDIENTE_PUBLICACION':
       return 'Pendiente de publicación';
     case 'PUBLICADO':
+    case 'ACEPTADA_FACTURACION':
+    case 'RECHAZADA_FACTURACION':
       return 'Publicada';
     case 'ERROR_PUBLICACION':
       return 'Error de publicación';

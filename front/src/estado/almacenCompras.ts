@@ -22,6 +22,7 @@ import type { Discrepancia } from '../modulos/recepcion/tipos/discrepancia';
 import type {
   Factura,
   NotaCredito,
+  RespuestaFacturacion,
   SolicitudEnvioFacturacion,
 } from '../modulos/facturacion/tipos';
 
@@ -45,6 +46,7 @@ export interface EstadoCompartido extends EstadoCompras {
   facturas: Factura[];
   notasCredito: NotaCredito[];
   solicitudesEnvioFacturacion: SolicitudEnvioFacturacion[];
+  respuestasFacturacion: RespuestaFacturacion[];
   /** Se mantiene por compatibilidad con las pantallas; vacío si todo cargó bien. */
   errorCarga: string;
 }
@@ -67,6 +69,7 @@ function crearEstadoInicial(): EstadoCompartido {
     facturas: [],
     notasCredito: [],
     solicitudesEnvioFacturacion: [],
+    respuestasFacturacion: [],
     errorCarga: '',
   };
 }
@@ -160,6 +163,7 @@ export function reiniciarEstado(): void {
     facturas: actual.facturas,
     notasCredito: actual.notasCredito,
     solicitudesEnvioFacturacion: actual.solicitudesEnvioFacturacion,
+    respuestasFacturacion: actual.respuestasFacturacion,
   };
   guardar(estado);
   notificar();
