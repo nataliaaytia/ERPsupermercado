@@ -189,7 +189,9 @@ export type EstadoPublicacionEnvioFacturacion =
 export type EstadoEnvioFacturacionBackend =
   | 'PENDIENTE_PUBLICACION'
   | 'PUBLICADO'
-  | 'ERROR_PUBLICACION';
+  | 'ERROR_PUBLICACION'
+  | 'ACEPTADA_FACTURACION'
+  | 'RECHAZADA_FACTURACION';
 
 export interface EnvioFacturacionResponse {
   idSolicitud: number;
@@ -213,5 +215,37 @@ export interface SolicitudEnvioFacturacion extends EnvioFacturacionResponse {
     EstadoPublicacionEnvioFacturacion,
     'Pendiente de envío'
   >;
+  fechaConsulta: string;
+}
+
+export type ResultadoRespuestaFacturacion = 'ACEPTADA' | 'RECHAZADA';
+
+export interface RespuestaFacturacionApi {
+  idRespuesta: number;
+  responseEventId: string;
+  resultado: string;
+  motivo: string;
+  codigoExternoFacturacion: string | null;
+  fechaRespuestaExterna: string | null;
+  fechaRecepcionErp: string;
+  idSolicitud: number;
+  eventIdOriginal: string;
+  correlationId: string;
+  estadoSolicitud: string;
+  idFactura: number;
+  numeroFactura: string;
+  versionFactura: number;
+  idOrden: number;
+  razonSocialProveedor: string;
+  montoTotalFactura: number | null;
+  saldoPendienteFactura: number | null;
+  estadoActualFactura: string;
+  idempotente: boolean;
+  mensaje: string;
+}
+
+export interface RespuestaFacturacion
+  extends Omit<RespuestaFacturacionApi, 'resultado'> {
+  resultado: ResultadoRespuestaFacturacion;
   fechaConsulta: string;
 }

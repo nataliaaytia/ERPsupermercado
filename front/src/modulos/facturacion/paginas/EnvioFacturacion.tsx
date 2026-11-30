@@ -268,6 +268,7 @@ export default function EnvioFacturacion() {
             <article
               className="tarjeta envio-facturacion__tarjeta"
               key={key}
+              id={envio ? `solicitud-${envio.idSolicitud}` : undefined}
             >
               <header className="resumen">
                 <div>

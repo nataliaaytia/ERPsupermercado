@@ -5,6 +5,7 @@ import DashboardAbastecimiento from './paginas/DashboardAbastecimiento';
 import DashboardRecepcionCalidad from './paginas/DashboardRecepcionCalidad';
 import EnvioFacturacion from './paginas/EnvioFacturacion';
 import NotasCredito from './paginas/NotasCredito';
+import RespuestasFacturacion from './paginas/RespuestasFacturacion';
 import { PaginaRegistrar } from './vistas';
 
 export const moduloFacturacion: ModuloConfig = {
@@ -38,6 +39,12 @@ export const moduloFacturacion: ModuloConfig = {
       etiqueta: 'Envío a Facturación',
       descripcion: 'Envía versiones de facturas aprobadas y consulta el estado de publicación.',
       elemento: <EnvioFacturacion />,
+    },
+    {
+      ruta: 'respuestas-facturacion',
+      etiqueta: 'Respuestas de Facturación',
+      descripcion: 'Consulta las respuestas de aceptación o rechazo vinculadas con cada solicitud de envío.',
+      elemento: <RespuestasFacturacion />,
     },
     {
       ruta: 'dashboard',

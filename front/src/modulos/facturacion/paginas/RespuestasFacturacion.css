@@ -1,0 +1,76 @@
+.respuestas-facturacion {
+  display: grid;
+  gap: 1rem;
+}
+
+.respuestas-facturacion__aviso {
+  padding: 0.8rem 1rem;
+  color: var(--text-secondary);
+  background: var(--bg-primary);
+  border-left: 3px solid var(--info);
+  border-radius: var(--radius-sm);
+}
+
+.respuestas-facturacion__tarjeta {
+  display: grid;
+  gap: 1rem;
+}
+
+.respuestas-facturacion__tarjeta h3 {
+  margin: 0;
+}
+
+.respuestas-facturacion__tarjeta--rechazada {
+  border-left: 4px solid var(--danger);
+}
+
+.respuestas-facturacion__datos {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem 1rem;
+  margin: 0;
+}
+
+.respuestas-facturacion__datos > div {
+  min-width: 0;
+}
+
+.respuestas-facturacion__datos dt {
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+}
+
+.respuestas-facturacion__datos dd {
+  margin: 0.2rem 0 0;
+  overflow-wrap: anywhere;
+}
+
+.respuestas-facturacion__motivo {
+  margin: 0;
+  padding: 0.8rem 1rem;
+  border-left: 3px solid var(--danger);
+  background: var(--bg-primary);
+}
+
+.respuestas-facturacion__enlaces {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+}
+
+.respuestas-facturacion__enlaces a {
+  color: var(--info);
+  font-weight: 600;
+}
+
+@media (max-width: 850px) {
+  .respuestas-facturacion__datos {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .respuestas-facturacion__datos {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

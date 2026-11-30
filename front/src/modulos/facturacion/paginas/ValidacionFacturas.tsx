@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useCompras } from '../../../estado/useCompras';
 import { notificarMensaje } from '../../../estado/almacenCompras';
 import {
@@ -235,6 +235,7 @@ function DiferenciasProductoFactura({
 export default function ValidacionFacturas() {
   const compras = useCompras();
   const navegar = useNavigate();
+  const [parametros, setParametros] = useSearchParams();
   const { usuario } = useSesion();
   // SCRUM-680: factura con el formulario de devolución abierto.
   const [idDevolucion, setIdDevolucion] = useState<number | null>(null);
@@ -271,8 +272,20 @@ export default function ValidacionFacturas() {
   const [paginaSolicitada, setPaginaSolicitada] =
     useState(1);
 
+  const facturaSolicitada = Number(parametros.get('factura'));
+  const facturaDesdeRuta =
+    Number.isSafeInteger(facturaSolicitada) && facturaSolicitada > 0
+      ? compras.facturas.find(
+          (item) => item.idFactura === facturaSolicitada,
+        )
+      : undefined;
+  const filtrosAplicados = facturaDesdeRuta
+    ? { ...filtros, numero: facturaDesdeRuta.numeroFactura }
+    : filtros;
+  const idAbiertaActual = facturaDesdeRuta?.idFactura ?? idAbierta;
+
   const resultados = paginarFacturas(
-    buscarFacturas(facturas, filtros),
+    buscarFacturas(facturas, filtrosAplicados),
     paginaSolicitada,
   );
 
@@ -283,12 +296,26 @@ export default function ValidacionFacturas() {
     setFiltros(nuevos);
     setPaginaSolicitada(1);
     setIdAbierta(null);
+    setParametros(
+      (actuales) => {
+        actuales.delete('factura');
+        return actuales;
+      },
+      { replace: true },
+    );
   }
 
   function cambiarPagina(pagina: number) {
     setRemisionPendiente(null);
     setPaginaSolicitada(pagina);
     setIdAbierta(null);
+    setParametros(
+      (actuales) => {
+        actuales.delete('factura');
+        return actuales;
+      },
+      { replace: true },
+    );
   }
 
   if (facturas.length === 0) {
@@ -334,7 +361,7 @@ export default function ValidacionFacturas() {
 
             <input
               type="search"
-              value={filtros.numero}
+              value={filtrosAplicados.numero}
               placeholder="Ej. 50"
               onChange={(evento) =>
                 cambiarFiltros({
@@ -402,7 +429,7 @@ export default function ValidacionFacturas() {
           factura,
         );
 
-        const abierta = idAbierta === factura.idFactura;
+        const abierta = idAbiertaActual === factura.idFactura;
 
         const confirmarRemision =
           remisionPendiente?.id === factura.idFactura;
@@ -429,6 +456,7 @@ export default function ValidacionFacturas() {
           <article
             key={factura.idFactura}
             className="tarjeta"
+            id={`factura-${factura.idFactura}`}
           >
             <header className="resumen">
               <div>
@@ -675,9 +703,16 @@ export default function ValidacionFacturas() {
                 type="button"
                 className="btn-secundario"
                 onClick={() =>
-                  setIdAbierta(
-                    abierta ? null : factura.idFactura,
-                  )
+                  {
+                    setParametros(
+                      (actuales) => {
+                        actuales.delete('factura');
+                        return actuales;
+                      },
+                      { replace: true },
+                    );
+                    setIdAbierta(abierta ? null : factura.idFactura);
+                  }
                 }
                 aria-expanded={abierta}
               >

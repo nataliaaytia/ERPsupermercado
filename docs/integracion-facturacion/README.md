@@ -368,3 +368,178 @@ El publisher envía el JSON como cuerpo Pub/Sub y agrega atributos `eventId`,
   `front/src/servicios/api/configuracion.ts`,
   `front/src/servicios/api/endpoints.ts`, `front/vite.config.ts`,
   `front/nginx.conf`, `front/Dockerfile`, `front/.env.example` y este documento.
+
+## Recepción de respuestas de Facturación
+
+### Estado actual en el frontend
+
+- La sección **Respuestas de Facturación** se registra en
+  `/facturacion/respuestas-facturacion`.
+- `RespuestasFacturacion.tsx` consulta el resultado por factura, muestra la
+  aceptación o el rechazo y conserva los identificadores de correlación y
+  eventos para seguir la trazabilidad hasta la factura y la solicitud original.
+- `respuestasFacturacionApi.ts` consulta primero el historial de envíos y
+  después las respuestas. Antes de guardar una respuesta, exige que
+  `idSolicitud`, `idFactura`, `versionFactura`, `eventIdOriginal` y
+  `correlationId` coincidan con exactamente una solicitud publicada. También
+  valida el resultado, los campos requeridos y los identificadores duplicados.
+- Una respuesta repetida con el mismo `responseEventId` y el mismo contenido se
+  conserva una sola vez. Resultados contradictorios para el mismo evento o más
+  de una respuesta de negocio distinta para una solicitud se muestran como
+  error de integración y no se guardan.
+- `respuestasFacturacion` se conserva en el almacén compartido
+  `almacenCompras.ts` y en `localStorage` con la clave `erp-compras-v4`. Las
+  facturas originales no se modifican. Si una consulta falla, la UI informa el
+  error y conserva la última respuesta consultada correctamente.
+- La factura original se abre en Validación con el identificador de factura;
+  la solicitud se abre en Envío a Facturación con su ancla. La publicación del
+  mensaje y la aceptación/rechazo de negocio se presentan como eventos
+  distintos.
+- Los errores HTTP y las respuestas con estructura o correlación inválidas no
+  se convierten en resultados aceptados/rechazados. La pantalla permite
+  reintentar la consulta.
+
+### Tipos y estructura consultada
+
+En `front/src/modulos/facturacion/tipos/index.ts`:
+
+- `RespuestaFacturacionApi` representa la respuesta REST del backend.
+- `ResultadoRespuestaFacturacion` restringe los resultados de negocio a
+  `ACEPTADA` y `RECHAZADA`.
+- `RespuestaFacturacion` es el dato validado que se conserva en frontend e
+  incluye `fechaConsulta`.
+
+El GET existente devuelve una lista con la estructura siguiente (campos tal
+como los declara `RespuestaFacturacionConsultaResponse` en backend):
+
+```json
+{
+  "idRespuesta": 51,
+  "responseEventId": "RESP-FAC-51",
+  "resultado": "RECHAZADA",
+  "motivo": "Diferencia en el importe declarado",
+  "codigoExternoFacturacion": "IMPORTE_DIFERENTE",
+  "fechaRespuestaExterna": "2026-11-29T12:15:00",
+  "fechaRecepcionErp": "2026-11-29T12:15:03",
+  "idSolicitud": 42,
+  "eventIdOriginal": "EVT-FAC-8-V2-AB12CD34",
+  "correlationId": "CORR-ORD-3-FAC-8",
+  "estadoSolicitud": "RECHAZADA_FACTURACION",
+  "idFactura": 8,
+  "numeroFactura": "FAC-008",
+  "versionFactura": 2,
+  "idOrden": 3,
+  "razonSocialProveedor": "Proveedor S.A.",
+  "montoTotalFactura": 1250.5,
+  "saldoPendienteFactura": 1250.5,
+  "estadoActualFactura": "RECHAZADA_FACTURACION",
+  "idempotente": false,
+  "mensaje": "Respuesta de Facturación (RECHAZADA) registrada y correlacionada con la factura."
+}
+```
+
+`fechaRespuestaExterna`, `codigoExternoFacturacion`,
+`montoTotalFactura` y `saldoPendienteFactura` pueden ser nulos según el DTO.
+`fechaRecepcionErp`, IDs, número de factura, proveedor, versión, IDs de evento
+y correlación, estado, `resultado`, `motivo`, `idempotente` y `mensaje` son
+requeridos por el frontend actual. El backend exige `motivo` en el evento
+entrante para ambas decisiones; la UI destaca el motivo en rechazos. Los
+resultados distintos de `ACEPTADA` o `RECHAZADA` se consideran inválidos.
+
+### Relación e idempotencia
+
+- `idRespuesta` identifica el resultado persistido.
+- `idSolicitud` enlaza la respuesta con `SolicitudEnvioFacturacion`.
+- `idFactura` y `versionFactura` identifican la versión original remitida.
+- `eventIdOriginal` debe ser el `eventId` de la solicitud; `correlationId` debe
+  coincidir con esa misma solicitud. `responseEventId` identifica el evento
+  entrante y permite detectar su repetición.
+- `estadoSolicitud` representa el resultado de negocio
+  (`ACEPTADA_FACTURACION` o `RECHAZADA_FACTURACION`), no el ACK de publicación.
+  `fechaRecepcionErp` indica cuándo el ERP guardó la respuesta; la fecha externa
+  puede faltar.
+- Backend `FacturaRespuestaService` ya comprueba idempotencia por
+  `responseEventId` y evita guardar otra respuesta para la misma solicitud.
+  Frontend verifica duplicados en la respuesta GET, pero la garantía de
+  idempotencia transaccional y las restricciones únicas pertenecen al backend.
+- La respuesta debe enlazarse a una sola solicitud y a la factura que esa
+  solicitud referencia. El frontend rechaza una respuesta que no coincida de
+  forma única con el historial publicado. Esto no sustituye las validaciones
+  transaccionales del servidor.
+
+### Endpoints y componentes
+
+**Ya existentes en backend** (`ms-facturacion-matching`):
+
+- `GET /api/facturas/{idFactura}/respuesta-facturacion` devuelve las respuestas
+  persistidas de la factura; una factura existente sin respuestas devuelve una
+  lista vacía. La factura debe existir en la base de datos del microservicio.
+- `GET /api/facturas/{idFactura}/envios-facturacion` devuelve el historial que
+  frontend usa para verificar la correlación.
+- `FacturaRespuestaService` persiste el resultado, asocia respuesta, solicitud
+  y factura y actualiza los estados de la solicitud y de la factura dentro del
+  backend. `estadoActualFactura` solo describe el registro backend; frontend no
+  sobrescribe su factura local con ese valor.
+
+**Implementados en frontend**:
+
+- `servicios/api/endpoints.ts` centraliza el GET de respuestas.
+- `servicios/respuestasFacturacionApi.ts` utiliza el cliente HTTP existente,
+  obtiene primero los envíos, valida el contrato y actualiza el almacén local.
+- `paginas/RespuestasFacturacion.tsx` implementa la consulta, estados de carga,
+  ausencia de resultados, errores y acceso a los registros relacionados.
+- `paginas/EnvioFacturacion.tsx` proporciona el ancla de solicitud y
+  `paginas/ValidacionFacturas.tsx` admite el enlace a la factura original.
+- `modulo.tsx` agrega la sección; `tipos/index.ts` declara los tipos de
+  respuesta; `almacenCompras.ts` persiste la colección local.
+
+Frontend no necesita un endpoint de escritura para esta HU ni invoca
+`POST /api/facturas/simular-respuesta-facturacion`.
+
+### Responsabilidades y brechas de integración
+
+**Existe en el backend:** el GET de consulta, el servicio de persistencia y
+deduplicación y `PubSubFacturacionConsumer.simularRecepcionDesdeFacturacion`.
+El POST `/api/facturas/simular-respuesta-facturacion` solo llama a ese método
+simulador e imprime el evento; no es una suscripción Pub/Sub ni debe usarse
+como ingreso de producción.
+
+**Pendiente de implementar o confirmar en backend**:
+
+- Crear una suscripción real al tópico/cola de respuestas del sistema de
+  Facturación e invocar `FacturaRespuestaService` desde el consumidor, con
+  ACK/NACK, reintentos, manejo de mensajes inválidos y observabilidad.
+- Validar que el evento correlacione por `eventIdOriginal` y `correlationId`
+  con la misma solicitud. El servicio actual puede buscar por `correlationId`
+  cuando no encuentra `eventIdOriginal` y toma la primera coincidencia; debe
+  evitarse aceptar una coincidencia ambigua o que enlace otra versión.
+- Mantener restricciones transaccionales para `responseEventId` y una
+  respuesta definitiva por solicitud, y verificar que la factura pertenezca a
+  la solicitud correlacionada antes de cambiar estados.
+- Acordar cómo frontend recibirá las facturas canónicas. Actualmente las
+  facturas y aprobaciones del frontend son locales, mientras que el endpoint
+  devuelve 404 si `idFactura` no existe en backend. Los IDs de ambos lados deben
+  corresponder; la pantalla muestra el error si no coinciden.
+- Mantener el GET de respuestas autenticado/autorizado y definir su respuesta
+  de lista vacía/404 conforme a la factura existente. No se requiere un nuevo
+  endpoint para refrescar: la UI repite los GET existentes.
+
+El evento que backend debe consumir debe incluir al menos `responseEventId`,
+`eventIdOriginal`, `correlationId`, `resultado`, `motivo` y, cuando estén
+disponibles, `codigoExternoFacturacion` y `fechaRespuestaExterna`. El servidor
+debe determinar la factura, versión y solicitud desde la correlación
+persistida; no confiar en IDs de factura/version enviados por el emisor como
+autoridad. Backend debe guardar una sola decisión de negocio y hacer consultable
+la respuesta mediante el GET descrito arriba.
+
+### Archivos de esta funcionalidad
+
+- Creados: `front/src/modulos/facturacion/paginas/RespuestasFacturacion.tsx`,
+  `front/src/modulos/facturacion/paginas/RespuestasFacturacion.css` y
+  `front/src/modulos/facturacion/servicios/respuestasFacturacionApi.ts`.
+- Modificados: `front/src/modulos/facturacion/tipos/index.ts`,
+  `front/src/modulos/facturacion/modulo.tsx`,
+  `front/src/modulos/facturacion/paginas/EnvioFacturacion.tsx`,
+  `front/src/modulos/facturacion/paginas/ValidacionFacturas.tsx`,
+  `front/src/servicios/api/endpoints.ts`,
+  `front/src/estado/almacenCompras.ts` y este documento.

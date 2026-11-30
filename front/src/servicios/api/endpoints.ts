@@ -112,5 +112,7 @@ export const endpoints = {
       `${F}/api/facturas/${idFactura}/enviar-facturacion`, // POST
     enviosFactura: (idFactura: number) =>
       `${F}/api/facturas/${idFactura}/envios-facturacion`, // GET
+    respuestasFactura: (idFactura: number) =>
+      `${F}/api/facturas/${idFactura}/respuesta-facturacion`, // GET
   },
 };
