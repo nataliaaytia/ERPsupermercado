@@ -1,0 +1,95 @@
+.envio-facturacion {
+  display: grid;
+  gap: 1rem;
+}
+
+.envio-facturacion__aviso {
+  padding: 0.8rem 1rem;
+  color: var(--text-secondary);
+  background: var(--bg-primary);
+  border-left: 3px solid var(--info);
+  border-radius: var(--radius-sm);
+}
+
+.envio-facturacion__tarjeta {
+  display: grid;
+  gap: 1rem;
+}
+
+.envio-facturacion__tarjeta h3,
+.envio-facturacion__confirmacion h4 {
+  margin: 0;
+}
+
+.envio-facturacion__datos,
+.envio-facturacion__solicitud {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem 1rem;
+  margin: 0;
+}
+
+.envio-facturacion__datos > div,
+.envio-facturacion__solicitud > div {
+  min-width: 0;
+}
+
+.envio-facturacion__datos dt,
+.envio-facturacion__solicitud dt {
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+}
+
+.envio-facturacion__datos dd,
+.envio-facturacion__solicitud dd {
+  margin: 0.2rem 0 0;
+  overflow-wrap: anywhere;
+}
+
+.envio-facturacion__estado {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+}
+
+.envio-facturacion__estado--error {
+  border-color: var(--danger);
+}
+
+.envio-facturacion__estado > p {
+  margin: 0;
+  color: var(--text-secondary);
+}
+
+.envio-facturacion__detalle-error {
+  grid-column: 1 / -1;
+}
+
+.envio-facturacion__confirmacion {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--bg-primary);
+}
+
+.envio-facturacion__confirmacion p {
+  margin: 0;
+}
+
+@media (max-width: 850px) {
+  .envio-facturacion__datos,
+  .envio-facturacion__solicitud {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .envio-facturacion__datos,
+  .envio-facturacion__solicitud {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -8,6 +8,7 @@ const P = configuracionApi.proveedores;
 const C = configuracionApi.cotizaciones;
 const O = configuracionApi.ordenes;
 const R = configuracionApi.recepcion;
+const F = configuracionApi.facturacion;
 
 export const endpoints = {
   autenticacion: {
@@ -104,5 +105,12 @@ export const endpoints = {
       `${R}/api/conciliaciones/recepcion/${idRecepcion}/orden/${idOrden}`,
     autorizar: `${R}/api/autorizaciones-recepcion/confirmar`, // POST
     autorizacion: (idRecepcion: number) => `${R}/api/autorizaciones-recepcion/recepcion/${idRecepcion}`,
+  },
+
+  facturacion: {
+    enviarFactura: (idFactura: number) =>
+      `${F}/api/facturas/${idFactura}/enviar-facturacion`, // POST
+    enviosFactura: (idFactura: number) =>
+      `${F}/api/facturas/${idFactura}/envios-facturacion`, // GET
   },
 };
