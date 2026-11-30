@@ -1,3 +1,4 @@
+
 package com.sonic.erp.facturacionmatching.repository;
 
 import com.sonic.erp.facturacionmatching.entity.ValidacionMatching;
@@ -13,6 +14,8 @@ public interface ValidacionMatchingRepository extends JpaRepository<ValidacionMa
 
     Optional<ValidacionMatching> findTopByFacturaIdFacturaAndVersionFacturaOrderByFechaValidacionDesc(
             Long idFactura, Integer versionFactura);
+
+    long countByFacturaIdFacturaAndVersionFactura(Long idFactura, Integer versionFactura);
 
     @Query("""
             SELECT v FROM ValidacionMatching v
