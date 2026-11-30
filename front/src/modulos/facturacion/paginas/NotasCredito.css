@@ -1,0 +1,47 @@
+.notas-credito {
+  display: grid;
+  gap: 1rem;
+}
+
+.notas-credito__formulario {
+  display: grid;
+  gap: 1rem;
+}
+
+.notas-credito__campos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.9rem;
+}
+
+.notas-credito__campos .campo {
+  min-width: 0;
+  margin: 0;
+}
+
+.notas-credito__campos input,
+.notas-credito__campos select,
+.notas-credito__campos textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+}
+
+.notas-credito__motivo {
+  grid-column: 1 / -1;
+}
+
+.notas-credito__estado {
+  margin: 0;
+  color: var(--text-secondary);
+}
+
+@media (max-width: 650px) {
+  .notas-credito__campos {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .notas-credito__motivo {
+    grid-column: auto;
+  }
+}

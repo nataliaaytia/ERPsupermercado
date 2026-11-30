@@ -154,3 +154,28 @@ export interface DatosRegistroFactura {
     impuestoAdicional?: string;
   }[];
 }
+
+export type EstadoNotaCredito = 'Pendiente de aplicación';
+
+export interface NotaCredito {
+  idNotaCredito: number;
+  numeroNota: string;
+  idProveedor: number;
+  idFactura: number;
+  idDevolucion?: string;
+  fechaEmision: string;
+  importe: number;
+  motivo?: string;
+  estado: EstadoNotaCredito;
+  fechaRegistro: string;
+}
+
+export interface DatosRegistroNotaCredito {
+  numeroNota: string;
+  idProveedor: number;
+  idFactura: number;
+  idDevolucion?: string;
+  fechaEmision: string;
+  importe: string;
+  motivo?: string;
+}
