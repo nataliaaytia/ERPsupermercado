@@ -25,6 +25,9 @@ import com.sonic.erp.facturacionmatching.service.DetalleFacturaService;
 import com.sonic.erp.facturacionmatching.dto.response.BusquedaFacturasResponse;
 import com.sonic.erp.facturacionmatching.service.BusquedaFacturasService;
 import org.springframework.web.bind.annotation.RequestParam;
+import com.sonic.erp.facturacionmatching.dto.request.RemitirFacturaRequest;
+import com.sonic.erp.facturacionmatching.dto.response.RemisionMatchingResponse;
+import com.sonic.erp.facturacionmatching.service.RemisionMatchingService;
 
 @RestController
 @RequestMapping("/api/facturas")
@@ -36,6 +39,7 @@ public class FacturaProveedorController {
     private final EdicionFacturaService edicion;
     private final DetalleFacturaService detalle;
     private final BusquedaFacturasService busqueda;
+    private final RemisionMatchingService remisiones;
 
     @PostMapping
     public ResponseEntity<RegistrarFacturaResponse> registrar(
@@ -81,5 +85,23 @@ public class FacturaProveedorController {
             @RequestParam(name = "tamano", defaultValue = "5") int tamano
     ) {
         return busqueda.buscar(proveedor, numero, estado, pagina, tamano);
+    }
+
+    @PostMapping("/{idFactura}/remitir-matching")
+    public ResponseEntity<RemisionMatchingResponse> remitirMatching(
+            @PathVariable Long idFactura,
+            @Valid @RequestBody RemitirFacturaRequest datos
+    ) {
+        var resultado = remisiones.remitir(idFactura, datos.versionEsperada());
+        return ResponseEntity.status(resultado.creada() ? HttpStatus.CREATED : HttpStatus.OK)
+                .body(resultado.remision());
+    }
+
+    @GetMapping("/{idFactura}/remisiones-matching/{version}")
+    public RemisionMatchingResponse consultarRemision(
+            @PathVariable Long idFactura,
+            @PathVariable Integer version
+    ) {
+        return remisiones.consultar(idFactura, version);
     }
 }
