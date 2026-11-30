@@ -231,6 +231,57 @@ export interface SolicitudAplicacionNotaCredito {
   observacion?: string;
 }
 
+export type TipoProgramacionVencimiento =
+  | 'CALCULADA'
+  | 'AUTORIZADA_MANUAL';
+
+export interface ObligacionVencimientoApi {
+  idFactura: number;
+  numeroFactura: string;
+  idOrden: number;
+  idProveedor: number;
+  nitProveedor: string | null;
+  razonSocialProveedor: string;
+  fechaEmision: string;
+  fechaVencimiento: string | null;
+  condicionPago: string | null;
+  moneda: string | null;
+  montoTotal: number | null;
+  saldoPendiente: number;
+  estadoFactura: string;
+  estadoVencimiento: string;
+  diasDiferencia: number | null;
+  prioridad: string;
+}
+
+export interface ResumenVencimientosApi {
+  obligaciones: ObligacionVencimientoApi[];
+}
+
+export interface SolicitudProgramacionVencimiento {
+  condicionPago: string;
+  fechaVencimientoManual?: string;
+  usuarioResponsable: string;
+  motivo?: string;
+}
+
+export interface VencimientoFacturaApi {
+  idHistorial: number;
+  idFactura: number;
+  numeroFactura: string;
+  fechaEmision: string;
+  condicionPago: string;
+  fechaVencimiento: string;
+  tipoProgramacion: TipoProgramacionVencimiento;
+  montoTotal: number | null;
+  saldoPendiente: number;
+  estadoFactura: string;
+  motivo: string;
+  usuarioResponsable: string;
+  fechaCambio: string;
+  mensaje: string;
+}
+
 export interface DatosRegistroNotaCredito {
   numeroNota: string;
   idProveedor: number;
