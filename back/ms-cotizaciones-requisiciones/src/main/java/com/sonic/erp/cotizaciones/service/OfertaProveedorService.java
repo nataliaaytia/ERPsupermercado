@@ -298,9 +298,9 @@ public class OfertaProveedorService {
             }
         }
         ofertaRepository.saveAll(ofertasDeSolicitud);
-        solicitud.setEstado("CERRADA");
-        solicitudRepository.save(solicitud);
         LocalDate hoy = LocalDate.now(ZoneId.of("America/La_Paz"));
+        solicitud.cerrarEn(hoy);
+        solicitudRepository.save(solicitud);
         return com.sonic.erp.cotizaciones.dto.response.AdjudicarOfertaResponse.builder()
                 .mensaje("Oferta adjudicada correctamente como ganadora")
                 .idOfertaGanadora(ofertaGanadora.getIdOferta())

@@ -18,15 +18,21 @@ import java.util.List;
 public class AutorizacionRecepcionService {
     private final RecepcionRepository recepcionRepository;
     private final DetalleRecepcionRepository detalleRecepcionRepository;
-    public AutorizacionRecepcionService(RecepcionRepository recepcionRepository,
-                                        DetalleRecepcionRepository detalleRecepcionRepository) {
+    private final MovimientosAbastecimientoRecepcionService abastecimiento;
+
+    public AutorizacionRecepcionService(
+            RecepcionRepository recepcionRepository,
+            DetalleRecepcionRepository detalleRecepcionRepository,
+            MovimientosAbastecimientoRecepcionService abastecimiento
+    ) {
         this.recepcionRepository = recepcionRepository;
         this.detalleRecepcionRepository = detalleRecepcionRepository;
+        this.abastecimiento = abastecimiento;
     }
 
     @Transactional
     public AutorizacionRecepcionResponse confirmarAutorizacion(ConfirmarAutorizacionRequest request) {
-        Recepcion recepcion = recepcionRepository.findById(request.getIdRecepcion())
+        Recepcion recepcion = recepcionRepository.buscarParaAutorizar(request.getIdRecepcion())
                 .orElseThrow(() -> new IllegalArgumentException("No se encontró la recepción con ID: " + request.getIdRecepcion()));
 
         if ("AUTORIZADA".equalsIgnoreCase(recepcion.getEstado())) {
@@ -46,6 +52,7 @@ public class AutorizacionRecepcionService {
             }
         }
 
+        abastecimiento.registrarAutorizacion(recepcion, detalles);
         recepcion.setEstado("AUTORIZADA");
         recepcionRepository.save(recepcion);
 

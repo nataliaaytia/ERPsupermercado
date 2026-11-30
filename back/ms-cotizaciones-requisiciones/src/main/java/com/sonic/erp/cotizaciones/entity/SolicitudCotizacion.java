@@ -22,6 +22,8 @@ public class SolicitudCotizacion {
 
     private LocalDate fechaLimite;
 
+    private LocalDate fechaCierre;
+
     private String estado;
 
     @ManyToOne(fetch = FetchType.LAZY)
@@ -31,4 +33,10 @@ public class SolicitudCotizacion {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "id_consolidacion")
     private ConsolidacionRequisiciones consolidacion;
+
+    public void cerrarEn(LocalDate fechaCierre) {
+        this.estado = "CERRADA";
+        this.fechaCierre = fechaCierre;
+    }
+
 }
