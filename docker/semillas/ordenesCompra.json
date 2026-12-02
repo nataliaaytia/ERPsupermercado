@@ -340,5 +340,534 @@
       "fecha": "2026-11-11",
       "observacion": "Se confirman las entregas."
     }
+  },
+  {
+    "idOrden": 4,
+    "idOfertaOrigen": 9,
+    "numero": "OC-0004",
+    "fecha": "2026-11-12",
+    "estado": "Confirmada",
+    "total": 4490.0,
+    "observacion": "Orden generada desde la oferta adjudicada a Importadora El Sol S.R.L..",
+    "condicionesLogisticas": {
+      "destino": "Almacén central - Av. Buenos Aires #500",
+      "horario": "Lunes a sábado, 06:00 a 08:00",
+      "responsableEntrega": "Carlos Mamani"
+    },
+    "detalles": [
+      {
+        "idDetalle": 1,
+        "producto": {
+          "idProducto": 10,
+          "descripcion": "Atún en lata 170 g"
+        },
+        "cantidad": 200,
+        "precio": 11.8,
+        "subtotal": 2360.0,
+        "compromisos": [
+          {
+            "idCompromiso": 1,
+            "fechaEntrega": "2026-11-16",
+            "cantidad": 200,
+            "estado": "Pendiente",
+            "observacion": "Entrega 1 de 1"
+          }
+        ]
+      },
+      {
+        "idDetalle": 2,
+        "producto": {
+          "idProducto": 2,
+          "descripcion": "Aceite vegetal 900 ml"
+        },
+        "cantidad": 150,
+        "precio": 14.2,
+        "subtotal": 2130.0,
+        "compromisos": [
+          {
+            "idCompromiso": 1,
+            "fechaEntrega": "2026-11-16",
+            "cantidad": 150,
+            "estado": "Pendiente",
+            "observacion": "Entrega 1 de 1"
+          }
+        ]
+      }
+    ],
+    "historialEstados": [
+      {
+        "estadoAnterior": "",
+        "estadoNuevo": "Borrador",
+        "usuario": "Comprador",
+        "fecha": "2026-11-12T09:00:00",
+        "observacion": "Orden creada desde la oferta adjudicada."
+      },
+      {
+        "estadoAnterior": "Borrador",
+        "estadoNuevo": "Pendiente de aprobación",
+        "usuario": "Comprador",
+        "fecha": "2026-11-12T09:20:00",
+        "observacion": "Se solicitó la aprobación."
+      },
+      {
+        "estadoAnterior": "Pendiente de aprobación",
+        "estadoNuevo": "Aprobada",
+        "usuario": "Jefe de compras",
+        "fecha": "2026-11-12T10:30:00",
+        "observacion": "Monto dentro del rango autorizado."
+      },
+      {
+        "estadoAnterior": "Aprobada",
+        "estadoNuevo": "Enviada",
+        "usuario": "Comprador",
+        "fecha": "2026-11-12T11:00:00",
+        "observacion": "Enviada por correo electrónico."
+      },
+      {
+        "estadoAnterior": "Enviada",
+        "estadoNuevo": "Confirmada",
+        "usuario": "Comprador",
+        "fecha": "2026-11-12T16:00:00",
+        "observacion": "Importadora El Sol S.R.L. aceptó la orden."
+      }
+    ],
+    "historialEnvios": [
+      {
+        "idIntento": 1,
+        "fecha": "2026-11-12T11:00:00",
+        "proveedor": "Importadora El Sol S.R.L.",
+        "canal": "Correo electrónico",
+        "estado": "Exitoso",
+        "mensaje": "Orden enviada correctamente."
+      }
+    ],
+    "respuestaProveedor": {
+      "estado": "Confirmada",
+      "referencia": "PED-0004",
+      "fecha": "2026-11-12",
+      "observacion": "Se confirma la entrega."
+    }
+  },
+  {
+    "idOrden": 5,
+    "idOfertaOrigen": 11,
+    "numero": "OC-0005",
+    "fecha": "2026-11-13",
+    "estado": "Confirmada",
+    "total": 5010.0,
+    "observacion": "Orden generada desde la oferta adjudicada a Distribuidora Andina S.R.L..",
+    "condicionesLogisticas": {
+      "destino": "Almacén central - Av. Buenos Aires #500",
+      "horario": "Lunes a sábado, 06:00 a 08:00",
+      "responsableEntrega": "Carlos Mamani"
+    },
+    "detalles": [
+      {
+        "idDetalle": 1,
+        "producto": {
+          "idProducto": 1,
+          "descripcion": "Arroz grano largo 1 kg"
+        },
+        "cantidad": 300,
+        "precio": 9.5,
+        "subtotal": 2850.0,
+        "compromisos": [
+          {
+            "idCompromiso": 1,
+            "fechaEntrega": "2026-11-17",
+            "cantidad": 300,
+            "estado": "Pendiente",
+            "observacion": "Entrega 1 de 1"
+          }
+        ]
+      },
+      {
+        "idDetalle": 2,
+        "producto": {
+          "idProducto": 8,
+          "descripcion": "Fideo spaghetti 400 g"
+        },
+        "cantidad": 400,
+        "precio": 5.4,
+        "subtotal": 2160.0,
+        "compromisos": [
+          {
+            "idCompromiso": 1,
+            "fechaEntrega": "2026-11-17",
+            "cantidad": 200,
+            "estado": "Pendiente",
+            "observacion": "Entrega 1 de 2"
+          },
+          {
+            "idCompromiso": 2,
+            "fechaEntrega": "2026-11-20",
+            "cantidad": 200,
+            "estado": "Pendiente",
+            "observacion": "Entrega 2 de 2"
+          }
+        ]
+      }
+    ],
+    "historialEstados": [
+      {
+        "estadoAnterior": "",
+        "estadoNuevo": "Borrador",
+        "usuario": "Comprador",
+        "fecha": "2026-11-13T09:00:00",
+        "observacion": "Orden creada desde la oferta adjudicada."
+      },
+      {
+        "estadoAnterior": "Borrador",
+        "estadoNuevo": "Pendiente de aprobación",
+        "usuario": "Comprador",
+        "fecha": "2026-11-13T09:20:00",
+        "observacion": "Se solicitó la aprobación."
+      },
+      {
+        "estadoAnterior": "Pendiente de aprobación",
+        "estadoNuevo": "Aprobada",
+        "usuario": "Jefe de compras",
+        "fecha": "2026-11-13T10:30:00",
+        "observacion": "Monto dentro del rango autorizado."
+      },
+      {
+        "estadoAnterior": "Aprobada",
+        "estadoNuevo": "Enviada",
+        "usuario": "Comprador",
+        "fecha": "2026-11-13T11:00:00",
+        "observacion": "Enviada por correo electrónico."
+      },
+      {
+        "estadoAnterior": "Enviada",
+        "estadoNuevo": "Confirmada",
+        "usuario": "Comprador",
+        "fecha": "2026-11-13T16:00:00",
+        "observacion": "Distribuidora Andina S.R.L. aceptó la orden."
+      }
+    ],
+    "historialEnvios": [
+      {
+        "idIntento": 1,
+        "fecha": "2026-11-13T11:00:00",
+        "proveedor": "Distribuidora Andina S.R.L.",
+        "canal": "Correo electrónico",
+        "estado": "Exitoso",
+        "mensaje": "Orden enviada correctamente."
+      }
+    ],
+    "respuestaProveedor": {
+      "estado": "Confirmada",
+      "referencia": "PED-0005",
+      "fecha": "2026-11-13",
+      "observacion": "Se confirma la entrega."
+    }
+  },
+  {
+    "idOrden": 6,
+    "idOfertaOrigen": 13,
+    "numero": "OC-0006",
+    "fecha": "2026-11-14",
+    "estado": "Confirmada",
+    "total": 2600.0,
+    "observacion": "Orden generada desde la oferta adjudicada a Lácteos del Valle S.A..",
+    "condicionesLogisticas": {
+      "destino": "Almacén central - Av. Buenos Aires #500",
+      "horario": "Lunes a sábado, 06:00 a 08:00",
+      "responsableEntrega": "Carlos Mamani"
+    },
+    "detalles": [
+      {
+        "idDetalle": 1,
+        "producto": {
+          "idProducto": 4,
+          "descripcion": "Leche entera UHT 1 L"
+        },
+        "cantidad": 200,
+        "precio": 7.5,
+        "subtotal": 1500.0,
+        "compromisos": [
+          {
+            "idCompromiso": 1,
+            "fechaEntrega": "2026-11-18",
+            "cantidad": 200,
+            "estado": "Pendiente",
+            "observacion": "Entrega 1 de 1"
+          }
+        ]
+      },
+      {
+        "idDetalle": 2,
+        "producto": {
+          "idProducto": 5,
+          "descripcion": "Yogurt bebible frutilla 1 L"
+        },
+        "cantidad": 100,
+        "precio": 11.0,
+        "subtotal": 1100.0,
+        "compromisos": [
+          {
+            "idCompromiso": 1,
+            "fechaEntrega": "2026-11-18",
+            "cantidad": 100,
+            "estado": "Pendiente",
+            "observacion": "Entrega 1 de 1"
+          }
+        ]
+      }
+    ],
+    "historialEstados": [
+      {
+        "estadoAnterior": "",
+        "estadoNuevo": "Borrador",
+        "usuario": "Comprador",
+        "fecha": "2026-11-14T09:00:00",
+        "observacion": "Orden creada desde la oferta adjudicada."
+      },
+      {
+        "estadoAnterior": "Borrador",
+        "estadoNuevo": "Pendiente de aprobación",
+        "usuario": "Comprador",
+        "fecha": "2026-11-14T09:20:00",
+        "observacion": "Se solicitó la aprobación."
+      },
+      {
+        "estadoAnterior": "Pendiente de aprobación",
+        "estadoNuevo": "Aprobada",
+        "usuario": "Jefe de compras",
+        "fecha": "2026-11-14T10:30:00",
+        "observacion": "Monto dentro del rango autorizado."
+      },
+      {
+        "estadoAnterior": "Aprobada",
+        "estadoNuevo": "Enviada",
+        "usuario": "Comprador",
+        "fecha": "2026-11-14T11:00:00",
+        "observacion": "Enviada por correo electrónico."
+      },
+      {
+        "estadoAnterior": "Enviada",
+        "estadoNuevo": "Confirmada",
+        "usuario": "Comprador",
+        "fecha": "2026-11-14T16:00:00",
+        "observacion": "Lácteos del Valle S.A. aceptó la orden."
+      }
+    ],
+    "historialEnvios": [
+      {
+        "idIntento": 1,
+        "fecha": "2026-11-14T11:00:00",
+        "proveedor": "Lácteos del Valle S.A.",
+        "canal": "Correo electrónico",
+        "estado": "Exitoso",
+        "mensaje": "Orden enviada correctamente."
+      }
+    ],
+    "respuestaProveedor": {
+      "estado": "Confirmada",
+      "referencia": "PED-0006",
+      "fecha": "2026-11-14",
+      "observacion": "Se confirma la entrega."
+    }
+  },
+  {
+    "idOrden": 7,
+    "idOfertaOrigen": 14,
+    "numero": "OC-0007",
+    "fecha": "2026-11-14",
+    "estado": "Confirmada",
+    "total": 2828.0,
+    "observacion": "Orden generada desde la oferta adjudicada a Higiene Total Bolivia S.A..",
+    "condicionesLogisticas": {
+      "destino": "Almacén central - Av. Buenos Aires #500",
+      "horario": "Lunes a sábado, 06:00 a 08:00",
+      "responsableEntrega": "Carlos Mamani"
+    },
+    "detalles": [
+      {
+        "idDetalle": 1,
+        "producto": {
+          "idProducto": 6,
+          "descripcion": "Detergente en polvo 1 kg"
+        },
+        "cantidad": 80,
+        "precio": 16.0,
+        "subtotal": 1280.0,
+        "compromisos": [
+          {
+            "idCompromiso": 1,
+            "fechaEntrega": "2026-11-17",
+            "cantidad": 80,
+            "estado": "Pendiente",
+            "observacion": "Entrega 1 de 1"
+          }
+        ]
+      },
+      {
+        "idDetalle": 2,
+        "producto": {
+          "idProducto": 7,
+          "descripcion": "Papel higiénico pack x4"
+        },
+        "cantidad": 120,
+        "precio": 12.9,
+        "subtotal": 1548.0,
+        "compromisos": [
+          {
+            "idCompromiso": 1,
+            "fechaEntrega": "2026-11-19",
+            "cantidad": 120,
+            "estado": "Pendiente",
+            "observacion": "Entrega 1 de 1"
+          }
+        ]
+      }
+    ],
+    "historialEstados": [
+      {
+        "estadoAnterior": "",
+        "estadoNuevo": "Borrador",
+        "usuario": "Comprador",
+        "fecha": "2026-11-14T09:00:00",
+        "observacion": "Orden creada desde la oferta adjudicada."
+      },
+      {
+        "estadoAnterior": "Borrador",
+        "estadoNuevo": "Pendiente de aprobación",
+        "usuario": "Comprador",
+        "fecha": "2026-11-14T09:20:00",
+        "observacion": "Se solicitó la aprobación."
+      },
+      {
+        "estadoAnterior": "Pendiente de aprobación",
+        "estadoNuevo": "Aprobada",
+        "usuario": "Jefe de compras",
+        "fecha": "2026-11-14T10:30:00",
+        "observacion": "Monto dentro del rango autorizado."
+      },
+      {
+        "estadoAnterior": "Aprobada",
+        "estadoNuevo": "Enviada",
+        "usuario": "Comprador",
+        "fecha": "2026-11-14T11:00:00",
+        "observacion": "Enviada por correo electrónico."
+      },
+      {
+        "estadoAnterior": "Enviada",
+        "estadoNuevo": "Confirmada",
+        "usuario": "Comprador",
+        "fecha": "2026-11-14T16:00:00",
+        "observacion": "Higiene Total Bolivia S.A. aceptó la orden."
+      }
+    ],
+    "historialEnvios": [
+      {
+        "idIntento": 1,
+        "fecha": "2026-11-14T11:00:00",
+        "proveedor": "Higiene Total Bolivia S.A.",
+        "canal": "Correo electrónico",
+        "estado": "Exitoso",
+        "mensaje": "Orden enviada correctamente."
+      }
+    ],
+    "respuestaProveedor": {
+      "estado": "Confirmada",
+      "referencia": "PED-0007",
+      "fecha": "2026-11-14",
+      "observacion": "Se confirma la entrega."
+    }
+  },
+  {
+    "idOrden": 8,
+    "idOfertaOrigen": 15,
+    "numero": "OC-0008",
+    "fecha": "2026-11-16",
+    "estado": "Enviada",
+    "total": 2115.0,
+    "observacion": "Orden generada desde la oferta adjudicada a Distribuidora Andina S.R.L..",
+    "condicionesLogisticas": {
+      "destino": "Almacén central - Av. Buenos Aires #500",
+      "horario": "Lunes a sábado, 06:00 a 08:00",
+      "responsableEntrega": "Carlos Mamani"
+    },
+    "detalles": [
+      {
+        "idDetalle": 1,
+        "producto": {
+          "idProducto": 3,
+          "descripcion": "Azúcar blanca 1 kg"
+        },
+        "cantidad": 150,
+        "precio": 7.2,
+        "subtotal": 1080.0,
+        "compromisos": [
+          {
+            "idCompromiso": 1,
+            "fechaEntrega": "2026-11-26",
+            "cantidad": 150,
+            "estado": "Pendiente",
+            "observacion": "Entrega 1 de 1"
+          }
+        ]
+      },
+      {
+        "idDetalle": 2,
+        "producto": {
+          "idProducto": 9,
+          "descripcion": "Harina de trigo 1 kg"
+        },
+        "cantidad": 150,
+        "precio": 6.9,
+        "subtotal": 1035.0,
+        "compromisos": [
+          {
+            "idCompromiso": 1,
+            "fechaEntrega": "2026-11-26",
+            "cantidad": 150,
+            "estado": "Pendiente",
+            "observacion": "Entrega 1 de 1"
+          }
+        ]
+      }
+    ],
+    "historialEstados": [
+      {
+        "estadoAnterior": "",
+        "estadoNuevo": "Borrador",
+        "usuario": "Comprador",
+        "fecha": "2026-11-16T09:00:00",
+        "observacion": "Orden creada desde la oferta adjudicada."
+      },
+      {
+        "estadoAnterior": "Borrador",
+        "estadoNuevo": "Pendiente de aprobación",
+        "usuario": "Comprador",
+        "fecha": "2026-11-16T09:20:00",
+        "observacion": "Se solicitó la aprobación."
+      },
+      {
+        "estadoAnterior": "Pendiente de aprobación",
+        "estadoNuevo": "Aprobada",
+        "usuario": "Jefe de compras",
+        "fecha": "2026-11-16T10:30:00",
+        "observacion": "Monto dentro del rango autorizado."
+      },
+      {
+        "estadoAnterior": "Aprobada",
+        "estadoNuevo": "Enviada",
+        "usuario": "Comprador",
+        "fecha": "2026-11-16T11:00:00",
+        "observacion": "Enviada por correo electrónico."
+      }
+    ],
+    "historialEnvios": [
+      {
+        "idIntento": 1,
+        "fecha": "2026-11-16T11:00:00",
+        "proveedor": "Distribuidora Andina S.R.L.",
+        "canal": "Correo electrónico",
+        "estado": "Exitoso",
+        "mensaje": "Orden enviada correctamente."
+      }
+    ]
   }
 ]

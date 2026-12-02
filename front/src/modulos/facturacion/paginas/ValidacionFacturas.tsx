@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useCompras } from '../../../estado/useCompras';
 import { notificarMensaje } from '../../../estado/almacenCompras';
@@ -13,7 +13,6 @@ import {
   esFacturaEditable,
   precioNetoFacturado,
   rechazarFactura,
-  remitirFactura,
 } from '../servicios/facturas';
 
 import { conciliarConRecepciones } from '../servicios/conciliacionRecepciones';
@@ -34,10 +33,19 @@ import { FormularioDevolucion, HistorialDevoluciones, ObservacionDevolucion } fr
 import { aprobacionVigente, estadoAprobacion, puedeAprobar } from '../servicios/aprobacionFactura';
 import { ConfirmacionAprobacion, ConstanciaAprobacion } from '../componentes/AprobacionFactura';
 import { ejecutarMatching, esRemitida } from '../servicios/matchingTresVias';
+import {
+  buscarFacturasApi,
+  cargarFacturasDesdeApi,
+  mensajeDeError,
+  remitirFacturaApi,
+  validarImportesApi,
+  type BusquedaApi,
+} from '../servicios/facturasApi';
 import { validarImportesFactura } from '../servicios/importesFactura';
 
 import {
   buscarFacturas,
+  FACTURAS_POR_PAGINA,
   FILTROS_INICIALES,
   paginarFacturas,
   type FiltrosFacturas,
@@ -272,6 +280,58 @@ export default function ValidacionFacturas() {
   const [paginaSolicitada, setPaginaSolicitada] =
     useState(1);
 
+  // Conexión con Facturación: carga las facturas del servidor al entrar.
+  const [cargando, setCargando] = useState(true);
+  const [errorConexion, setErrorConexion] = useState('');
+  const [remitiendo, setRemitiendo] = useState<number | null>(null);
+  const [busquedaRemota, setBusquedaRemota] = useState<BusquedaApi | null>(null);
+
+  useEffect(() => {
+    let vigente = true;
+    cargarFacturasDesdeApi()
+      .then(() => vigente && setErrorConexion(''))
+      .catch((fallo: unknown) => vigente && setErrorConexion(mensajeDeError(fallo, 'No se pudieron consultar las facturas.')))
+      .finally(() => vigente && setCargando(false));
+    return () => {
+      vigente = false;
+    };
+  }, []);
+
+  // SCRUM-671: con "Todos" o "Borrador" busca y pagina en el servidor; los estados
+  // de matching, devolución y aprobación solo existen en este navegador.
+  const busquedaEnServidor = !parametros.get('factura') && (filtros.estado === '' || filtros.estado === 'Borrador');
+  const cantidadFacturas = compras.facturas.length;
+  useEffect(() => {
+    if (!busquedaEnServidor || cargando) return;
+    let vigente = true;
+    buscarFacturasApi(filtros, paginaSolicitada, FACTURAS_POR_PAGINA)
+      .then((respuesta) => vigente && setBusquedaRemota(respuesta))
+      .catch(() => vigente && setBusquedaRemota(null));
+    return () => {
+      vigente = false;
+    };
+  }, [busquedaEnServidor, cargando, filtros, paginaSolicitada, cantidadFacturas]);
+
+  async function remitir(idFactura: number, version: number) {
+    const factura = compras.facturas.find((item) => item.idFactura === idFactura);
+    if (!factura) return;
+    setRemitiendo(idFactura);
+    try {
+      // SCRUM-669: el servidor recalcula los importes antes de remitir.
+      const validacion = await validarImportesApi(factura);
+      if (!validacion.conforme) {
+        notificarMensaje(validacion.errores.join(' ') || 'Los importes no son conformes.', 'error');
+        return;
+      }
+      await remitirFacturaApi(idFactura, version);
+      setRemisionPendiente(null);
+    } catch (fallo) {
+      notificarMensaje(mensajeDeError(fallo, 'No se pudo remitir la factura.'), 'error');
+    } finally {
+      setRemitiendo(null);
+    }
+  }
+
   const facturaSolicitada = Number(parametros.get('factura'));
   const facturaDesdeRuta =
     Number.isSafeInteger(facturaSolicitada) && facturaSolicitada > 0
@@ -284,10 +344,24 @@ export default function ValidacionFacturas() {
     : filtros;
   const idAbiertaActual = facturaDesdeRuta?.idFactura ?? idAbierta;
 
-  const resultados = paginarFacturas(
+  const resultadosLocales = paginarFacturas(
     buscarFacturas(facturas, filtrosAplicados),
     paginaSolicitada,
   );
+  const elementosRemotos = busquedaRemota?.elementos
+    .map((resumen) => facturas.find((item) => item.idFactura === resumen.idFactura))
+    .filter((item): item is (typeof facturas)[number] => item !== undefined);
+  const resultados =
+    busquedaEnServidor && busquedaRemota && elementosRemotos
+      ? {
+          elementos: elementosRemotos,
+          total: busquedaRemota.total,
+          paginas: Math.max(1, busquedaRemota.paginas),
+          pagina: busquedaRemota.pagina,
+          desde: busquedaRemota.total ? (busquedaRemota.pagina - 1) * busquedaRemota.tamano + 1 : 0,
+          hasta: (busquedaRemota.pagina - 1) * busquedaRemota.tamano + elementosRemotos.length,
+        }
+      : resultadosLocales;
 
   const estados = Object.keys(CLASE_ESTADO) as EstadoFactura[];
 
@@ -318,6 +392,18 @@ export default function ValidacionFacturas() {
     );
   }
 
+  if (cargando && facturas.length === 0) {
+    return <p className="estado-vacio">Cargando facturas…</p>;
+  }
+
+  if (errorConexion && facturas.length === 0) {
+    return (
+      <p className="alerta alerta--error" role="alert">
+        {errorConexion}
+      </p>
+    );
+  }
+
   if (facturas.length === 0) {
     return (
       <p className="estado-vacio">
@@ -328,10 +414,11 @@ export default function ValidacionFacturas() {
 
   return (
     <div className="lista-facturas">
-      <p className="texto-secundario">
-        Almacenamiento local: las facturas se conservan en este
-        navegador.
-      </p>
+      {errorConexion && (
+        <p className="alerta alerta--advertencia" role="alert">
+          {errorConexion} Se muestran los últimos datos disponibles.
+        </p>
+      )}
 
       <section
         className="tarjeta facturas-busqueda"
@@ -572,7 +659,7 @@ export default function ValidacionFacturas() {
                 className="factura-registro__validacion factura-registro__validacion--ok"
                 aria-label="Constancia de remisión"
               >
-                <strong>Remisión registrada localmente</strong>
+                <strong>Remitida a matching</strong>
 
                 <span>
                   {factura.remisionMatching.referencia}
@@ -588,9 +675,6 @@ export default function ValidacionFacturas() {
                   )}
                 </span>
 
-                <small>
-                  No se ha enviado a un servicio externo.
-                </small>
               </section>
             )}
 
@@ -740,25 +824,19 @@ export default function ValidacionFacturas() {
                   </p>
 
                   <p className="texto-secundario">
-                    Se registrará la remisión local de esta versión
+                    Se registrará la remisión de esta versión
                     y dejará de ser editable.
                   </p>
 
                   <div className="acciones">
                     <button
                       type="button"
-                      onClick={() => {
-                        ejecutar(() =>
-                          remitirFactura(
-                            factura.idFactura,
-                            remisionPendiente.version,
-                          ),
-                        );
-
-                        setRemisionPendiente(null);
-                      }}
+                      disabled={remitiendo !== null}
+                      onClick={() =>
+                        void remitir(factura.idFactura, remisionPendiente.version)
+                      }
                     >
-                      Confirmar remisión
+                      {remitiendo === factura.idFactura ? 'Remitiendo…' : 'Confirmar remisión'}
                     </button>
 
                     <button

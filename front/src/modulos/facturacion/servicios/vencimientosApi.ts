@@ -73,7 +73,7 @@ function validarObligacion(
   valor: unknown,
 ): ObligacionVencimientoApi {
   if (!esObligacion(valor)) {
-    throw new Error('El backend devolvió una obligación con formato inválido.');
+    throw new Error('Facturación devolvió una obligación con formato inválido.');
   }
   if (
     !Number.isSafeInteger(valor.idFactura) ||
@@ -96,7 +96,7 @@ function validarObligacion(
       (valor.estadoVencimiento === 'SIN_PROGRAMAR')
   ) {
     throw new Error(
-      'El backend devolvió una obligación con identificadores, fechas o importes inválidos.',
+      'Facturación devolvió una obligación con identificadores, fechas o importes inválidos.',
     );
   }
   return valor;
@@ -130,7 +130,7 @@ function validarRespuestaVencimiento(
   idFacturaEsperado: number,
 ): VencimientoFacturaApi {
   if (!esRespuestaVencimiento(valor)) {
-    throw new Error('El backend devolvió una respuesta de vencimiento inválida.');
+    throw new Error('Facturación devolvió una respuesta de vencimiento inválida.');
   }
   if (
     !Number.isSafeInteger(valor.idHistorial) ||
@@ -169,7 +169,7 @@ function validarObligaciones(
         obligacion.estadoVencimiento !== estadoFiltro)
     ) {
       throw new Error(
-        'El backend devolvió obligaciones duplicadas o fuera del filtro solicitado.',
+        'Facturación devolvió obligaciones duplicadas o fuera del filtro solicitado.',
       );
     }
     ids.add(obligacion.idFactura);
@@ -225,7 +225,7 @@ export async function consultarSeguimientoVencimientos(
     `${endpoints.facturacion.seguimientoVencimientos}?${parametros.toString()}`,
   );
   if (!esResumenVencimientos(respuesta)) {
-    throw new Error('El backend devolvió un resumen de vencimientos inválido.');
+    throw new Error('Facturación devolvió un resumen de vencimientos inválido.');
   }
 
   if (
@@ -266,7 +266,7 @@ export async function consultarObligacionesConSaldo(): Promise<
     !registro(respuesta) ||
     !Array.isArray(respuesta.obligaciones)
   ) {
-    throw new Error('El backend devolvió un listado de vencimientos inválido.');
+    throw new Error('Facturación devolvió un listado de vencimientos inválido.');
   }
   return validarObligaciones(respuesta.obligaciones);
 }
@@ -292,7 +292,7 @@ export async function consultarHistorialVencimiento(
     endpoints.facturacion.historialVencimiento(idFactura),
   );
   if (!Array.isArray(respuesta)) {
-    throw new Error('El backend devolvió un historial de vencimiento inválido.');
+    throw new Error('Facturación devolvió un historial de vencimiento inválido.');
   }
   return respuesta
     .map((registro) => validarRespuestaVencimiento(registro, idFactura))

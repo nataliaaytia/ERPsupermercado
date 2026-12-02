@@ -278,3 +278,76 @@
     transition: none;
   }
 }
+/* Cumplimiento por proveedor (columnas animadas, como en el mockup) */
+
+@keyframes dashboard-abastecimiento-subir {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
+
+.dashboard-abastecimiento__proveedores {
+  display: grid;
+  gap: 1rem;
+}
+
+.dashboard-abastecimiento__proveedores h2 {
+  margin: 0;
+}
+
+.dashboard-abastecimiento__columnas {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-around;
+  gap: 1rem;
+  min-height: 13rem;
+  padding-top: 0.5rem;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.dashboard-abastecimiento__columna {
+  display: grid;
+  justify-items: center;
+  gap: 0.4rem;
+  flex: 1 1 0;
+  max-width: 8rem;
+}
+
+.dashboard-abastecimiento__columna-valor {
+  color: var(--text-primary);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.dashboard-abastecimiento__columna-pista {
+  display: flex;
+  align-items: flex-end;
+  width: 100%;
+  max-width: 3.5rem;
+  height: 9rem;
+}
+
+.dashboard-abastecimiento__columna-pista > span {
+  display: block;
+  width: 100%;
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  background: var(--accent);
+  transform-origin: bottom center;
+  animation: dashboard-abastecimiento-subir 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+  transition: filter 0.2s ease;
+}
+
+.dashboard-abastecimiento__columna:hover .dashboard-abastecimiento__columna-pista > span {
+  filter: brightness(1.15);
+}
+
+.dashboard-abastecimiento__columna-nombre {
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-abastecimiento__columna-pista > span {
+    animation: none;
+  }
+}

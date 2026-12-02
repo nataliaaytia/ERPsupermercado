@@ -4,8 +4,12 @@ import { useCompras } from '../../../estado/useCompras';
 import { formatearFechaHora } from '../../../utilidades/fechas';
 import { moneda } from '../../../utilidades/formato';
 import { aprobacionVigente } from '../servicios/aprobacionFactura';
-import { consultarRespuestasFactura } from '../servicios/respuestasFacturacionApi';
-import type { RespuestaFacturacion } from '../tipos';
+import {
+  consultarRespuestasFactura,
+  simularRespuestaFacturacion,
+} from '../servicios/respuestasFacturacionApi';
+import type { RespuestaFacturacion, ResultadoRespuestaFacturacion } from '../tipos';
+import { numeroOrden, textoEstado } from '../servicios/textosFacturacion';
 import './RespuestasFacturacion.css';
 
 function errorDe(fallo: unknown): string {
@@ -31,6 +35,9 @@ export default function RespuestasFacturacion() {
   );
   const [errores, setErrores] = useState<Map<number, string>>(() => new Map());
   const [actualizacion, setActualizacion] = useState(0);
+  const [motivos, setMotivos] = useState<Record<number, string>>({});
+  const [simulando, setSimulando] = useState<number | null>(null);
+  const [errorSimulacion, setErrorSimulacion] = useState('');
 
   const idsFacturasConsulta = useMemo(
     () =>
@@ -57,6 +64,8 @@ export default function RespuestasFacturacion() {
 
   useEffect(() => {
     let vigente = true;
+    // Se usa la clave (texto) para no repetir la consulta cada vez que se guardan las respuestas.
+    const idsFacturasConsulta = claveFacturas ? claveFacturas.split(',').map(Number) : [];
     if (idsFacturasConsulta.length === 0) return;
 
     void Promise.all(
@@ -87,12 +96,43 @@ export default function RespuestasFacturacion() {
     return () => {
       vigente = false;
     };
-  }, [actualizacion, claveFacturas, idsFacturasConsulta]);
+  }, [actualizacion, claveFacturas]);
 
   const respuestas = ordenarRespuestas(compras.respuestasFacturacion);
   const consultasPendientes = idsFacturasConsulta.filter(
     (idFactura) => !consultasFinalizadas.has(idFactura),
   );
+
+  // Envíos publicados que todavía no tienen respuesta de Facturación.
+  const enviosSinRespuesta = compras.solicitudesEnvioFacturacion.filter(
+    (solicitud) =>
+      solicitud.estadoPublicacion === 'Publicada' &&
+      !compras.respuestasFacturacion.some(
+        (respuesta) => respuesta.idSolicitud === solicitud.idSolicitud,
+      ),
+  );
+
+  async function simular(
+    idSolicitud: number,
+    idFactura: number,
+    correlationId: string,
+    resultado: ResultadoRespuestaFacturacion,
+  ) {
+    const motivo =
+      motivos[idSolicitud]?.trim() ||
+      (resultado === 'ACEPTADA'
+        ? 'Factura conforme registrada en Facturación'
+        : 'Factura rechazada por Facturación');
+    setSimulando(idSolicitud);
+    setErrorSimulacion('');
+    try {
+      await simularRespuestaFacturacion(idFactura, correlationId, resultado, motivo);
+    } catch (fallo) {
+      setErrorSimulacion(errorDe(fallo));
+    } finally {
+      setSimulando(null);
+    }
+  }
 
   function actualizarResultados() {
     setErrores(new Map());
@@ -105,14 +145,12 @@ export default function RespuestasFacturacion() {
       <section className="tarjeta">
         <h2>Respuestas de Facturación</h2>
         <p>
-          Consulta el resultado de negocio que el backend recibió para las
-          solicitudes publicadas. Una factura enviada no se considera aceptada
-          hasta que exista una respuesta correlacionada válida.
+          Consulta si Facturación aceptó o rechazó cada factura enviada. Una
+          factura enviada no se considera aceptada hasta que llegue su respuesta.
         </p>
         <p className="respuestas-facturacion__aviso">
-          La suscripción Pub/Sub y el registro de respuestas corresponden al
-          backend. Esta pantalla solo consulta el endpoint existente; no simula
-          respuestas ni modifica las facturas originales.
+          Las respuestas llegan por Pub/Sub. Esta pantalla solo las consulta; no
+          modifica las facturas.
         </p>
         <button
           type="button"
@@ -123,6 +161,65 @@ export default function RespuestasFacturacion() {
           Actualizar respuestas
         </button>
       </section>
+
+      {enviosSinRespuesta.length > 0 && (
+        <section className="tarjeta respuestas-facturacion__simulador">
+          <h3>Simular respuesta de Facturación</h3>
+          <p className="texto-secundario">
+            Envía al ERP la respuesta que Facturación devolvería por Pub/Sub para
+            un envío publicado. Se procesa con la misma lógica que la respuesta real.
+          </p>
+          {errorSimulacion && (
+            <p className="alerta alerta--error" role="alert">
+              {errorSimulacion}
+            </p>
+          )}
+          {enviosSinRespuesta.map((solicitud) => (
+            <div className="respuestas-facturacion__simulacion" key={solicitud.idSolicitud}>
+              <p>
+                <strong>Factura {solicitud.numeroFactura}</strong> · Solicitud N.º{' '}
+                {solicitud.idSolicitud} · {solicitud.correlationId}
+              </p>
+              <label>
+                Motivo
+                <input
+                  type="text"
+                  value={motivos[solicitud.idSolicitud] ?? ''}
+                  placeholder="Factura conforme registrada en Facturación"
+                  onChange={(evento) =>
+                    setMotivos((actual) => ({
+                      ...actual,
+                      [solicitud.idSolicitud]: evento.target.value,
+                    }))
+                  }
+                />
+              </label>
+              <div className="respuestas-facturacion__acciones">
+                <button
+                  type="button"
+                  className="btn-primario"
+                  disabled={simulando !== null}
+                  onClick={() =>
+                    void simular(solicitud.idSolicitud, solicitud.idFactura, solicitud.correlationId, 'ACEPTADA')
+                  }
+                >
+                  {simulando === solicitud.idSolicitud ? 'Enviando…' : 'Responder: aceptada'}
+                </button>
+                <button
+                  type="button"
+                  className="btn-secundario"
+                  disabled={simulando !== null}
+                  onClick={() =>
+                    void simular(solicitud.idSolicitud, solicitud.idFactura, solicitud.correlationId, 'RECHAZADA')
+                  }
+                >
+                  Responder: rechazada
+                </button>
+              </div>
+            </div>
+          ))}
+        </section>
+      )}
 
       {consultasPendientes.length > 0 && (
         <p className="texto-secundario" role="status">
@@ -136,7 +233,7 @@ export default function RespuestasFacturacion() {
           <ul>
             {Array.from(errores, ([idFactura, mensaje]) => (
               <li key={idFactura}>
-                Factura #{idFactura}: {mensaje}
+                Factura N.º {idFactura}: {mensaje}
               </li>
             ))}
           </ul>
@@ -162,7 +259,7 @@ export default function RespuestasFacturacion() {
                   {respuesta.razonSocialProveedor}
                 </h3>
                 <p className="texto-secundario">
-                  Orden #{respuesta.idOrden} · Total{' '}
+                  {numeroOrden(compras, respuesta.idOrden)} · Total{' '}
                   {respuesta.montoTotalFactura === null
                     ? 'No informado'
                     : moneda(respuesta.montoTotalFactura)}
@@ -184,18 +281,18 @@ export default function RespuestasFacturacion() {
             <dl className="respuestas-facturacion__datos">
               <div>
                 <dt>Solicitud de envío</dt>
-                <dd>#{respuesta.idSolicitud}</dd>
+                <dd>N.º {respuesta.idSolicitud}</dd>
               </div>
               <div>
-                <dt>Correlation ID</dt>
+                <dt>Código de seguimiento</dt>
                 <dd>{respuesta.correlationId}</dd>
               </div>
               <div>
-                <dt>Event ID original</dt>
+                <dt>Código del mensaje enviado</dt>
                 <dd>{respuesta.eventIdOriginal}</dd>
               </div>
               <div>
-                <dt>Evento de respuesta</dt>
+                <dt>Código del mensaje de respuesta</dt>
                 <dd>{respuesta.responseEventId}</dd>
               </div>
               <div>
@@ -204,7 +301,7 @@ export default function RespuestasFacturacion() {
               </div>
               <div>
                 <dt>Estado de procesamiento</dt>
-                <dd>{respuesta.estadoSolicitud}</dd>
+                <dd>{textoEstado(respuesta.estadoSolicitud)}</dd>
               </div>
               <div>
                 <dt>Respuesta externa</dt>
@@ -248,7 +345,7 @@ export default function RespuestasFacturacion() {
               <Link
                 to={`/facturacion/envio-facturacion#solicitud-${respuesta.idSolicitud}`}
               >
-                Ver solicitud de envío #{respuesta.idSolicitud}
+                Ver solicitud de envío N.º {respuesta.idSolicitud}
               </Link>
             </nav>
           </article>

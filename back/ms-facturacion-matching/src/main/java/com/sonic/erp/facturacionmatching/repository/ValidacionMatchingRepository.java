@@ -14,6 +14,12 @@ public interface ValidacionMatchingRepository extends JpaRepository<ValidacionMa
     Optional<ValidacionMatching> findTopByFacturaIdFacturaAndVersionFacturaOrderByFechaValidacionDesc(
             Long idFactura, Integer versionFactura);
 
+    Optional<ValidacionMatching> findTopByFacturaIdFacturaAndVersionFacturaOrderByIdValidacionDesc(
+            Long idFactura, Integer versionFactura);
+
+    Optional<ValidacionMatching> findFirstByFacturaIdFacturaAndVersionFacturaAndIntentoAndResultadoIn(
+            Long idFactura, Integer versionFactura, Integer intento, List<String> resultados);
+
     @Query("""
             SELECT v FROM ValidacionMatching v
             JOIN FETCH v.factura f

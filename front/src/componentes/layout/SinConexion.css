@@ -1,7 +1,8 @@
 .sin-conexion {
   position: fixed;
-  inset: 0;
-  z-index: 2000;
+  /* Debajo de la cabecera: el menú superior sigue disponible para cambiar de módulo. */
+  inset: var(--header-height) 0 0;
+  z-index: 90;
   display: grid;
   place-items: center;
   padding: 1rem;
@@ -121,4 +122,53 @@
   list-style: none;
   font-weight: 600;
   color: var(--text-primary);
+}
+
+/* Aviso pequeño cuando el módulo abierto sigue funcionando. */
+.sin-conexion-aviso {
+  position: fixed;
+  right: max(1rem, env(safe-area-inset-right, 0px));
+  bottom: max(1rem, env(safe-area-inset-bottom, 0px));
+  z-index: 90;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 0.8rem;
+  width: min(480px, calc(100% - 2rem));
+  padding: 0.8rem 1rem;
+  border: 1px solid var(--border-color);
+  border-left: 4px solid var(--warning);
+  border-radius: var(--radius-md, 10px);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-md);
+  animation: sin-conexion-entrada 0.25s ease-out;
+}
+
+.sin-conexion-aviso p {
+  flex: 1 1 14rem;
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+}
+
+.sin-conexion-aviso strong {
+  color: var(--text-primary);
+}
+
+.sin-conexion-aviso__icono {
+  flex: none;
+  color: var(--warning);
+}
+
+.sin-conexion-aviso .sin-conexion__boton {
+  margin-top: 0;
+  padding: 0.45rem 0.9rem;
+  font-size: 0.85rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sin-conexion-aviso {
+    animation: none;
+  }
 }

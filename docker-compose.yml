@@ -8,6 +8,7 @@
 # ms-cotizaciones-requis.:   http://localhost:8082   · BD localhost:5434 (bd_cotizaciones)
 # ms-ordenes-compra:         http://localhost:8083   · BD localhost:5435 (bd_ordenes)
 # ms-recepcion-control:      http://localhost:8084   · BD localhost:5436 (bd_recepcion)
+# ms-facturacion-matching:   http://localhost:8085   · BD localhost:5437 (bd_facturacion)
 #
 # Cada microservicio tiene su propia base de datos (como en el plan del proyecto).
 # Los datos iniciales están en docker/<servicio>/datos-iniciales.sql.
@@ -122,6 +123,31 @@ services:
     volumes: [./docker/recepcion/datos-iniciales.sql:/datos/datos-iniciales.sql:ro]
     ports: ["8084:8084"]
 
+  # ------------------------------------------------- Facturación y matching
+  bd-facturacion:
+    <<: *postgres
+    environment:
+      <<: *postgres-env
+      POSTGRES_DB: bd_facturacion
+    ports: ["5437:5432"]
+    volumes: [datos-facturacion:/var/lib/postgresql/data]
+    healthcheck: *salud-bd
+
+  facturacion:
+    build: ./back/ms-facturacion-matching
+    depends_on:
+      bd-facturacion: { condition: service_healthy }
+    environment:
+      <<: *spring-env
+      SPRING_DATASOURCE_URL: jdbc:postgresql://bd-facturacion:5432/bd_facturacion
+      SERVICIOS_ORDENES_URL: http://ordenes:8083
+      SERVICIOS_PROVEEDORES_URL: http://proveedores:8080
+      SERVICIOS_RECEPCION_URL: http://recepcion:8084
+      SERVICIOS_COTIZACIONES_URL: http://cotizaciones:8082
+    volumes:
+      - ./docker/facturacion/datos-iniciales.sql:/datos/datos-iniciales.sql:ro
+    ports: ["8085:8085"]
+
   # ------------------------------------------------------ Correo de prueba
   correo:
     image: axllent/mailpit:v1.20
@@ -139,6 +165,7 @@ services:
         VITE_API_COTIZACIONES: /srv/cotizaciones
         VITE_API_ORDENES: /srv/ordenes
         VITE_API_RECEPCION: /srv/recepcion
+        VITE_API_FACTURACION: /srv/facturacion
     ports: ["5173:80"]
 
 volumes:
@@ -146,3 +173,4 @@ volumes:
   datos-cotizaciones:
   datos-ordenes:
   datos-recepcion:
+  datos-facturacion:

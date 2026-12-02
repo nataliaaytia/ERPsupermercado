@@ -5,6 +5,8 @@ import com.sonic.erp.facturacionmatching.dto.response.BusquedaFacturasResponse.F
 import com.sonic.erp.facturacionmatching.entity.FacturaProveedor;
 import com.sonic.erp.facturacionmatching.exception.NegocioException;
 import com.sonic.erp.facturacionmatching.repository.FacturaProveedorRepository;
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.Expression;
 import jakarta.persistence.criteria.Predicate;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
@@ -46,13 +48,13 @@ public class BusquedaFacturasService {
             if (!proveedorBuscado.isEmpty()) {
                 String patron = contiene(proveedorBuscado);
                 condiciones.add(cb.or(
-                        cb.like(cb.lower(factura.get("razonSocialProveedor")), patron, '!'),
-                        cb.like(cb.lower(factura.get("nitProveedor")), patron, '!')));
+                        cb.like(sinTildes(cb, factura.get("razonSocialProveedor")), patron, '!'),
+                        cb.like(sinTildes(cb, factura.get("nitProveedor")), patron, '!')));
             }
 
             if (!numeroBuscado.isEmpty()) {
                 condiciones.add(cb.like(
-                        cb.lower(factura.get("numero")), contiene(numeroBuscado), '!'));
+                        sinTildes(cb, factura.get("numero")), contiene(numeroBuscado), '!'));
             }
 
             if (!estadoBuscado.isEmpty()) {
@@ -75,8 +77,26 @@ public class BusquedaFacturasService {
                 resultado.getContent());
     }
 
+    private static final String CON_TILDE = "áéíóúüñàèìòù";
+    private static final String SIN_TILDE = "aeiouunaeiou";
+
+    /** Minúsculas y sin tildes: "Lácteos" se encuentra buscando "lacteos". */
     private String minusculas(String valor) {
-        return valor == null ? "" : valor.strip().toLowerCase(Locale.ROOT);
+        if (valor == null) {
+            return "";
+        }
+        String texto = valor.strip().toLowerCase(Locale.ROOT);
+        var resultado = new StringBuilder(texto.length());
+        for (char letra : texto.toCharArray()) {
+            int indice = CON_TILDE.indexOf(letra);
+            resultado.append(indice >= 0 ? SIN_TILDE.charAt(indice) : letra);
+        }
+        return resultado.toString();
+    }
+
+    private Expression<String> sinTildes(CriteriaBuilder cb, Expression<String> campo) {
+        return cb.function("translate", String.class,
+                cb.lower(campo), cb.literal(CON_TILDE), cb.literal(SIN_TILDE));
     }
 
     private String contiene(String texto) {

@@ -9,6 +9,7 @@ import type {
   HistorialAjustesObligacionApi,
   NotaAjusteObligacionApi,
 } from '../tipos';
+import { numeroOrden, textoEstado } from '../servicios/textosFacturacion';
 import './HistorialAjustesObligaciones.css';
 
 interface EstadoConsulta {
@@ -153,8 +154,7 @@ export default function HistorialAjustesObligaciones() {
             <option value="">Selecciona una factura</option>
             {facturas.map((factura) => (
               <option key={factura.idFactura} value={factura.idFactura}>
-                {factura.numeroFactura} · {factura.razonSocialProveedor} ·
-                {' '}Factura #{factura.idFactura}
+                {factura.numeroFactura} · {factura.razonSocialProveedor}
               </option>
             ))}
           </select>
@@ -173,7 +173,7 @@ export default function HistorialAjustesObligaciones() {
 
       {facturas.length === 0 && (
         <p className="estado-vacio">
-          No hay facturas disponibles en el catálogo local para seleccionar.
+          Todavía no hay facturas para consultar.
         </p>
       )}
 
@@ -198,12 +198,11 @@ export default function HistorialAjustesObligaciones() {
                 {historial.razonSocialProveedor}
               </h3>
               <p className="texto-secundario">
-                Obligación #{historial.idFactura} · Proveedor #
-                {historial.idProveedor} · Orden #{historial.idOrden}
+                {numeroOrden(compras, historial.idOrden)}
               </p>
             </div>
             <span className="etiqueta etiqueta--info">
-              {historial.estadoFactura}
+              {textoEstado(historial.estadoFactura)}
             </span>
           </header>
 
@@ -211,13 +210,13 @@ export default function HistorialAjustesObligaciones() {
             <div>
               <dt>Factura de compra</dt>
               <dd>
-                {historial.numeroFactura} · #{historial.idFactura}
+                {historial.numeroFactura}
               </dd>
             </div>
             <div>
               <dt>Proveedor</dt>
               <dd>
-                {historial.razonSocialProveedor} · #{historial.idProveedor}
+                {historial.razonSocialProveedor}
               </dd>
             </div>
             <div>
@@ -274,16 +273,16 @@ export default function HistorialAjustesObligaciones() {
                       <td>
                         <strong>{nota.numeroNota}</strong>
                         <div className="texto-secundario">
-                          Nota #{nota.idNota}
+                          Nota N.º {nota.idNota}
                           {nota.idDevolucion !== null &&
-                            ` · Devolución #${nota.idDevolucion}`}
+                            ` · Devolución N.º ${nota.idDevolucion}`}
                         </div>
                         {nota.motivo && (
                           <div className="texto-secundario">{nota.motivo}</div>
                         )}
                       </td>
                       <td>
-                        {historial.numeroFactura} · #{historial.idFactura}
+                        {historial.numeroFactura}
                       </td>
                       <td>{moneda(nota.monto)}</td>
                       <td>
@@ -319,9 +318,8 @@ export default function HistorialAjustesObligaciones() {
 
           {!historial.permisoVerSaldo && (
             <p className="historial-ajustes-obligaciones__permiso" role="note">
-              Los importes de los documentos y movimientos devueltos se muestran
-              según el contrato del backend; el saldo actual y el saldo
-              resultante de cada movimiento están ocultos por permisos.
+              Tu usuario puede ver los documentos y movimientos, pero no el saldo
+              actual ni el saldo resultante de cada movimiento.
             </p>
           )}
         </article>

@@ -21,18 +21,24 @@ export function ConfirmacionAprobacion({ factura, usuario, rol, onCerrar }: Conf
   const historial = historialDe(factura);
   const ultima = historial[historial.length - 1];
 
-  const confirmar = (evento: FormEvent) => {
+  const [enviando, setEnviando] = useState(false);
+
+  const confirmar = async (evento: FormEvent) => {
     evento.preventDefault();
+    if (enviando) return;
+    setEnviando(true);
     try {
-      aprobarFactura(factura.idFactura, { comentario, usuario, rol });
+      await aprobarFactura(factura.idFactura, { comentario, usuario, rol });
       onCerrar();
     } catch (fallo) {
       notificarMensaje(fallo instanceof Error ? fallo.message : 'No se pudo aprobar la factura.', 'error');
+    } finally {
+      setEnviando(false);
     }
   };
 
   return (
-    <form className="aprobacion-factura" onSubmit={confirmar} aria-labelledby={`${id}-titulo`}>
+    <form className="aprobacion-factura" onSubmit={(evento) => void confirmar(evento)} aria-labelledby={`${id}-titulo`}>
       <h3 id={`${id}-titulo`}>Confirmar aprobación</h3>
       <dl className="aprobacion-factura__datos">
         <div>
@@ -69,7 +75,7 @@ export function ConfirmacionAprobacion({ factura, usuario, rol, onCerrar }: Conf
         />
       </label>
       <div className="acciones">
-        <button type="submit">Confirmar aprobación</button>
+        <button type="submit" disabled={enviando}>{enviando ? 'Aprobando…' : 'Confirmar aprobación'}</button>
         <button type="button" className="btn-secundario" onClick={onCerrar}>
           Cancelar
         </button>

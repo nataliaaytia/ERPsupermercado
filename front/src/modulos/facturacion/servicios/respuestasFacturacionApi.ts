@@ -163,7 +163,7 @@ function validarDuplicados(
     if (mismoEvento) {
       if (!mismaRespuesta(mismoEvento, respuesta)) {
         throw new Error(
-          'El backend devolvió resultados distintos para el mismo evento de respuesta.',
+          'Llegaron resultados distintos para la misma respuesta.',
         );
       }
       continue;
@@ -230,4 +230,23 @@ export async function consultarRespuestasFactura(
     ],
   }));
   return respuestas;
+}
+
+/**
+ * Entorno local: simula que el sistema de Facturación respondió por Pub/Sub.
+ * Usa el endpoint de simulación del servidor, que procesa la respuesta con la
+ * misma lógica que la suscripción real, y luego vuelve a consultar la factura.
+ */
+export async function simularRespuestaFacturacion(
+  idFactura: number,
+  correlationId: string,
+  resultado: ResultadoRespuestaFacturacion,
+  motivo: string,
+): Promise<RespuestaFacturacion[]> {
+  await http.post(endpoints.facturacion.simularRespuestaFacturacion, {
+    correlationId,
+    resultado,
+    motivo,
+  });
+  return consultarRespuestasFactura(idFactura);
 }

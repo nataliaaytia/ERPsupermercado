@@ -6,6 +6,8 @@ import type {
   FiltroEstadoVencimientoApi,
   ResumenVencimientosApi,
 } from '../tipos';
+import { useCompras } from '../../../estado/useCompras';
+import { numeroOrden } from '../servicios/textosFacturacion';
 import './SeguimientoVencimientos.css';
 
 const ETIQUETAS_ESTADO: Record<
@@ -71,6 +73,8 @@ function textoDias(dias: number | null): string {
 }
 
 export default function SeguimientoVencimientos() {
+  const compras = useCompras();
+  const numeroOrdenDe = (idOrden: number) => numeroOrden(compras, idOrden);
   const [filtros, setFiltros] = useState<Filtros>({
     estadoVencimiento: 'TODOS',
     fechaCorte: fechaHoy(),
@@ -150,8 +154,7 @@ export default function SeguimientoVencimientos() {
         <h2>Obligaciones vencidas y próximas a vencer</h2>
         <p>
           La clasificación y los saldos provienen de Facturación. Las notas de
-          crédito solo afectan el saldo después de que su aplicación haya sido
-          confirmada por el backend.
+          crédito solo afectan el saldo cuando su aplicación queda confirmada.
         </p>
 
         <div className="seguimiento-vencimientos__filtros">
@@ -193,7 +196,7 @@ export default function SeguimientoVencimientos() {
               aria-describedby="seguimiento-vencimientos-ayuda"
             />
             <small id="seguimiento-vencimientos-ayuda">
-              Valor inicial del backend: 7 días.
+              Por defecto: 7 días.
             </small>
           </label>
 
@@ -217,7 +220,7 @@ export default function SeguimientoVencimientos() {
 
       {cargando && (
         <p className="texto-secundario" role="status">
-          Consultando obligaciones del backend…
+          Consultando obligaciones…
         </p>
       )}
 
@@ -276,14 +279,10 @@ export default function SeguimientoVencimientos() {
                         <tr key={obligacion.idFactura}>
                           <td>
                             <strong>{obligacion.numeroFactura}</strong>
-                            <small>
-                              Factura #{obligacion.idFactura} · Orden #
-                              {obligacion.idOrden}
-                            </small>
+                            <small>{numeroOrdenDe(obligacion.idOrden)}</small>
                           </td>
                           <td>
                             {obligacion.razonSocialProveedor}
-                            <small>Proveedor #{obligacion.idProveedor}</small>
                           </td>
                           <td>{formatearFecha(obligacion.fechaEmision)}</td>
                           <td>

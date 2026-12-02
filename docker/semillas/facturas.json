@@ -1,0 +1,90 @@
+[
+  {
+    "numero": "F-ES-1001",
+    "orden": "OC-0004",
+    "fechaEmision": "2026-11-17",
+    "condicionPago": "CREDITO_30",
+    "estado": "REGISTRADA",
+    "lineas": [{ "linea": 1, "cantidad": 200 }, { "linea": 2, "cantidad": 150 }],
+    "matching": { "resultado": "CONFORME", "fecha": "2026-11-18" },
+    "vencimiento": { "fecha": "2026-12-17" },
+    "notas": [
+      { "numero": "NC-ES-01", "fecha": "2026-11-19", "monto": 59.0, "motivo": "Bonificación por pronto pago", "estado": "VALIDADA" }
+    ]
+  },
+  {
+    "numero": "F-DA-2001",
+    "orden": "OC-0002",
+    "fechaEmision": "2026-11-18",
+    "condicionPago": "CONTADO",
+    "estado": "REGISTRADA",
+    "lineas": [{ "linea": 1, "cantidad": 140 }, { "linea": 2, "cantidad": 100 }],
+    "matching": { "resultado": "CONFORME", "fecha": "2026-11-19" },
+    "vencimiento": { "fecha": "2026-11-18" },
+    "notas": [
+      { "numero": "NC-DA-01", "fecha": "2026-11-19", "monto": 72.0, "motivo": "Descuento por 10 bolsas de azúcar rotas", "estado": "APLICADA" },
+      { "numero": "NC-DA-02", "fecha": "2026-11-20", "monto": 34.5, "motivo": "Ajuste por diferencia de flete", "estado": "PENDIENTE" }
+    ]
+  },
+  {
+    "numero": "F-HT-3001",
+    "orden": "OC-0003",
+    "fechaEmision": "2026-11-19",
+    "condicionPago": "CREDITO_15",
+    "estado": "REGISTRADA",
+    "lineas": [{ "linea": 1, "cantidad": 100 }, { "linea": 2, "cantidad": 150 }],
+    "matching": {
+      "resultado": "OBSERVADA",
+      "fecha": "2026-11-20",
+      "observacion": "Papel higiénico pack x4: Cantidad no aceptada: 5 unidades."
+    },
+    "vencimiento": { "fecha": "2026-12-04" }
+  },
+  {
+    "numero": "F-LDV-4001",
+    "orden": "OC-0006",
+    "fechaEmision": "2026-11-19",
+    "condicionPago": "CREDITO_15",
+    "estado": "REGISTRADA",
+    "lineas": [{ "linea": 1, "cantidad": 200, "precio": 7.9 }, { "linea": 2, "cantidad": 96 }],
+    "matching": {
+      "resultado": "OBSERVADA",
+      "fecha": "2026-11-20",
+      "observacion": "Leche entera UHT 1 L: Precio facturado Bs 7,90 frente a Bs 7,50 acordado (+Bs 0,40 por unidad)."
+    },
+    "vencimiento": { "fecha": "2026-11-23" }
+  },
+  {
+    "numero": "F-LDV-4002",
+    "orden": "OC-0001",
+    "fechaEmision": "2026-11-20",
+    "condicionPago": "CONTADO",
+    "estado": "REGISTRADA",
+    "lineas": [{ "linea": 1, "cantidad": 100 }, { "linea": 2, "cantidad": 55 }]
+  },
+  {
+    "numero": "F-DA-5001",
+    "orden": "OC-0005",
+    "fechaEmision": "2026-11-20",
+    "condicionPago": "CREDITO_30",
+    "estado": "BORRADOR",
+    "lineas": [{ "linea": 1, "cantidad": 290 }, { "linea": 2, "cantidad": 200 }]
+  },
+  {
+    "numero": "F-DA-5002",
+    "orden": "OC-0005",
+    "fechaEmision": "2026-11-20",
+    "condicionPago": "CREDITO_30",
+    "estado": "BORRADOR",
+    "declarado": 2000.0,
+    "lineas": [{ "linea": 2, "cantidad": 150 }]
+  },
+  {
+    "numero": "F-LDV-0099",
+    "orden": "OC-0001",
+    "fechaEmision": "2026-11-21",
+    "condicionPago": "CONTADO",
+    "estado": "BORRADOR",
+    "lineas": [{ "linea": 1, "cantidad": 50 }]
+  }
+]

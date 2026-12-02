@@ -1,0 +1,111 @@
+@keyframes animacion-entrada {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes animacion-crecer {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes animacion-latido {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-semaforo, var(--accent)) 45%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 0 6px transparent;
+  }
+}
+
+.animacion-aparecer {
+  min-width: 0;
+  animation: animacion-entrada 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animacion-dona {
+  display: grid;
+  place-items: center;
+  width: 10.5rem;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  transition: transform 0.25s ease;
+}
+
+.animacion-dona:hover {
+  transform: scale(1.03);
+}
+
+.animacion-dona > span {
+  display: grid;
+  place-items: center;
+  width: 72%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--bg-card);
+}
+
+.animacion-dona strong {
+  color: var(--text-primary);
+  font-size: 1.55rem;
+}
+
+.animacion-dona small {
+  color: var(--text-secondary);
+}
+
+.animacion-barra {
+  display: block;
+  height: 0.75rem;
+  border-radius: var(--radius-sm);
+  background: var(--bg-secondary);
+  overflow: hidden;
+}
+
+.animacion-barra > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transform-origin: left center;
+  animation: animacion-crecer 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+  transition: width 0.6s ease;
+}
+
+/* Punto del semáforo con un latido suave. */
+.animacion-latido {
+  animation: animacion-latido 2.4s ease-in-out infinite;
+}
+
+/* Tarjetas que se elevan al pasar el cursor. */
+.animacion-elevar {
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.animacion-elevar:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-md);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animacion-aparecer,
+  .animacion-barra > span,
+  .animacion-latido {
+    animation: none;
+  }
+
+  .animacion-elevar,
+  .animacion-dona {
+    transition: none;
+  }
+}
