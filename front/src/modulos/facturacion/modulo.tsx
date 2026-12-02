@@ -30,7 +30,7 @@ export const moduloFacturacion: ModuloConfig = {
     {
       ruta: 'validacion',
       etiqueta: 'Validación y pagos',
-      descripcion: 'Consulta facturas guardadas, compara factura, orden de compra y recepción (3-way matching) y envía a pagos las conformes.',
+      descripcion: 'Consulta facturas guardadas, compara factura, orden de compra y recepción, y envía a pagos las conformes.',
       elemento: <ValidacionFacturas />,
     },
     {
@@ -42,7 +42,7 @@ export const moduloFacturacion: ModuloConfig = {
     {
       ruta: 'aplicar-notas-credito',
       etiqueta: 'Aplicar notas de crédito',
-      descripcion: 'Aplica notas validadas a obligaciones de compra y consulta el saldo y movimiento confirmados por backend.',
+      descripcion: 'Aplica notas validadas a obligaciones de compra y consulta el saldo y los movimientos.',
       elemento: <AplicarNotasCredito />,
     },
     {
@@ -77,7 +77,7 @@ export const moduloFacturacion: ModuloConfig = {
     },
     {
       ruta: 'dashboard-control-facturacion',
-      etiqueta: 'Control de facturación (KPI-06)',
+      etiqueta: 'Dashboard de control de facturación',
       descripcion: 'Mide la proporción de facturas conciliadas correctamente y consulta el detalle de matching vigente.',
       elemento: <DashboardFacturacion />,
     },

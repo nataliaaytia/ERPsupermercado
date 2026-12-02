@@ -251,5 +251,258 @@
         "plazoEntrega": 2
       }
     ]
+  },
+  {
+    "idOferta": 9,
+    "solicitud": 6,
+    "fecha": "2026-11-09",
+    "validez": "2026-12-15",
+    "estado": "Seleccionada",
+    "descuento": 0,
+    "condicionesEntrega": "Entrega en almacén central.",
+    "proveedor": {
+      "idProveedor": 5,
+      "razonSocial": "Importadora El Sol S.R.L.",
+      "nitRuc": "5060708019",
+      "estado": "Activo"
+    },
+    "detalles": [
+      {
+        "idDetalle": 1,
+        "producto": {
+          "idProducto": 10,
+          "descripcion": "Atún en lata 170 g"
+        },
+        "precio": 11.8,
+        "plazoEntrega": 3
+      },
+      {
+        "idDetalle": 2,
+        "producto": {
+          "idProducto": 2,
+          "descripcion": "Aceite vegetal 900 ml"
+        },
+        "precio": 14.2,
+        "plazoEntrega": 3
+      }
+    ]
+  },
+  {
+    "idOferta": 10,
+    "solicitud": 6,
+    "fecha": "2026-11-09",
+    "validez": "2026-12-15",
+    "estado": "Rechazada",
+    "descuento": 0,
+    "condicionesEntrega": "Entrega en almacén central.",
+    "proveedor": {
+      "idProveedor": 1,
+      "razonSocial": "Distribuidora Andina S.R.L.",
+      "nitRuc": "1020304015",
+      "estado": "Activo"
+    },
+    "detalles": [
+      {
+        "idDetalle": 1,
+        "producto": {
+          "idProducto": 2,
+          "descripcion": "Aceite vegetal 900 ml"
+        },
+        "precio": 14.8,
+        "plazoEntrega": 3
+      }
+    ]
+  },
+  {
+    "idOferta": 11,
+    "solicitud": 7,
+    "fecha": "2026-11-10",
+    "validez": "2026-12-15",
+    "estado": "Seleccionada",
+    "descuento": 0,
+    "condicionesEntrega": "Entrega en almacén central.",
+    "proveedor": {
+      "idProveedor": 1,
+      "razonSocial": "Distribuidora Andina S.R.L.",
+      "nitRuc": "1020304015",
+      "estado": "Activo"
+    },
+    "detalles": [
+      {
+        "idDetalle": 1,
+        "producto": {
+          "idProducto": 1,
+          "descripcion": "Arroz grano largo 1 kg"
+        },
+        "precio": 9.5,
+        "plazoEntrega": 3
+      },
+      {
+        "idDetalle": 2,
+        "producto": {
+          "idProducto": 8,
+          "descripcion": "Fideo spaghetti 400 g"
+        },
+        "precio": 5.4,
+        "plazoEntrega": 3
+      }
+    ]
+  },
+  {
+    "idOferta": 12,
+    "solicitud": 7,
+    "fecha": "2026-11-10",
+    "validez": "2026-12-15",
+    "estado": "Rechazada",
+    "descuento": 0,
+    "condicionesEntrega": "Entrega en almacén central.",
+    "proveedor": {
+      "idProveedor": 5,
+      "razonSocial": "Importadora El Sol S.R.L.",
+      "nitRuc": "5060708019",
+      "estado": "Activo"
+    },
+    "detalles": [
+      {
+        "idDetalle": 1,
+        "producto": {
+          "idProducto": 8,
+          "descripcion": "Fideo spaghetti 400 g"
+        },
+        "precio": 5.1,
+        "plazoEntrega": 3
+      }
+    ]
+  },
+  {
+    "idOferta": 13,
+    "solicitud": 8,
+    "fecha": "2026-11-11",
+    "validez": "2026-12-15",
+    "estado": "Seleccionada",
+    "descuento": 0,
+    "condicionesEntrega": "Entrega en almacén central.",
+    "proveedor": {
+      "idProveedor": 2,
+      "razonSocial": "Lácteos del Valle S.A.",
+      "nitRuc": "2030405016",
+      "estado": "Activo"
+    },
+    "detalles": [
+      {
+        "idDetalle": 1,
+        "producto": {
+          "idProducto": 4,
+          "descripcion": "Leche entera UHT 1 L"
+        },
+        "precio": 7.5,
+        "plazoEntrega": 3
+      },
+      {
+        "idDetalle": 2,
+        "producto": {
+          "idProducto": 5,
+          "descripcion": "Yogurt bebible frutilla 1 L"
+        },
+        "precio": 11.0,
+        "plazoEntrega": 3
+      }
+    ]
+  },
+  {
+    "idOferta": 14,
+    "solicitud": 9,
+    "fecha": "2026-11-11",
+    "validez": "2026-12-15",
+    "estado": "Seleccionada",
+    "descuento": 0,
+    "condicionesEntrega": "Entrega en almacén central.",
+    "proveedor": {
+      "idProveedor": 4,
+      "razonSocial": "Higiene Total Bolivia S.A.",
+      "nitRuc": "4050607018",
+      "estado": "Activo"
+    },
+    "detalles": [
+      {
+        "idDetalle": 1,
+        "producto": {
+          "idProducto": 6,
+          "descripcion": "Detergente en polvo 1 kg"
+        },
+        "precio": 16.0,
+        "plazoEntrega": 3
+      },
+      {
+        "idDetalle": 2,
+        "producto": {
+          "idProducto": 7,
+          "descripcion": "Papel higiénico pack x4"
+        },
+        "precio": 12.9,
+        "plazoEntrega": 3
+      }
+    ]
+  },
+  {
+    "idOferta": 15,
+    "solicitud": 10,
+    "fecha": "2026-11-13",
+    "validez": "2026-12-15",
+    "estado": "Seleccionada",
+    "descuento": 0,
+    "condicionesEntrega": "Entrega en almacén central.",
+    "proveedor": {
+      "idProveedor": 1,
+      "razonSocial": "Distribuidora Andina S.R.L.",
+      "nitRuc": "1020304015",
+      "estado": "Activo"
+    },
+    "detalles": [
+      {
+        "idDetalle": 1,
+        "producto": {
+          "idProducto": 3,
+          "descripcion": "Azúcar blanca 1 kg"
+        },
+        "precio": 7.2,
+        "plazoEntrega": 3
+      },
+      {
+        "idDetalle": 2,
+        "producto": {
+          "idProducto": 9,
+          "descripcion": "Harina de trigo 1 kg"
+        },
+        "precio": 6.9,
+        "plazoEntrega": 3
+      }
+    ]
+  },
+  {
+    "idOferta": 16,
+    "solicitud": 10,
+    "fecha": "2026-11-13",
+    "validez": "2026-12-15",
+    "estado": "Rechazada",
+    "descuento": 0,
+    "condicionesEntrega": "Entrega en almacén central.",
+    "proveedor": {
+      "idProveedor": 3,
+      "razonSocial": "Comercial La Paz Ltda.",
+      "nitRuc": "3040506017",
+      "estado": "Observado"
+    },
+    "detalles": [
+      {
+        "idDetalle": 1,
+        "producto": {
+          "idProducto": 3,
+          "descripcion": "Azúcar blanca 1 kg"
+        },
+        "precio": 7.0,
+        "plazoEntrega": 3
+      }
+    ]
   }
 ]

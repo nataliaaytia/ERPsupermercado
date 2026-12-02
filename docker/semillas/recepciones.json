@@ -98,6 +98,70 @@
           "cantidadRecibida": 70
         }
       ]
+    },
+    {
+      "idRecepcion": 8,
+      "idOrden": 4,
+      "fecha": "2026-11-16",
+      "documento": "REM-ES-3001",
+      "estado": "Validada",
+      "detalles": [
+        {
+          "idDetalleOrden": 1,
+          "cantidadRecibida": 200
+        },
+        {
+          "idDetalleOrden": 2,
+          "cantidadRecibida": 150
+        }
+      ]
+    },
+    {
+      "idRecepcion": 9,
+      "idOrden": 5,
+      "fecha": "2026-11-17",
+      "documento": "REM-DA-1003",
+      "estado": "Validada",
+      "detalles": [
+        {
+          "idDetalleOrden": 1,
+          "cantidadRecibida": 300
+        },
+        {
+          "idDetalleOrden": 2,
+          "cantidadRecibida": 200
+        }
+      ]
+    },
+    {
+      "idRecepcion": 10,
+      "idOrden": 5,
+      "fecha": "2026-11-20",
+      "documento": "REM-DA-1004",
+      "estado": "Pendiente de inspección",
+      "detalles": [
+        {
+          "idDetalleOrden": 2,
+          "cantidadRecibida": 200
+        }
+      ]
+    },
+    {
+      "idRecepcion": 11,
+      "idOrden": 6,
+      "fecha": "2026-11-18",
+      "documento": "REM-LDV-0430",
+      "estado": "Validada",
+      "detalles": [
+        {
+          "idDetalleOrden": 1,
+          "cantidadRecibida": 200
+        },
+        {
+          "idDetalleOrden": 2,
+          "cantidadRecibida": 100
+        }
+      ]
     }
   ],
   "inspeccionesCalidad": [
@@ -185,6 +249,68 @@
           "cantidadRechazada": 0
         }
       ]
+    },
+    {
+      "idInspeccion": 8,
+      "idRecepcion": 8,
+      "idOrden": 4,
+      "fechaInspeccion": "2026-11-16T09:00:00",
+      "detalles": [
+        {
+          "idDetalleOrden": 1,
+          "cantidadRecibida": 200,
+          "cantidadConforme": 200,
+          "cantidadRechazada": 0
+        },
+        {
+          "idDetalleOrden": 2,
+          "cantidadRecibida": 150,
+          "cantidadConforme": 150,
+          "cantidadRechazada": 0
+        }
+      ]
+    },
+    {
+      "idInspeccion": 9,
+      "idRecepcion": 9,
+      "idOrden": 5,
+      "fechaInspeccion": "2026-11-17T09:00:00",
+      "detalles": [
+        {
+          "idDetalleOrden": 1,
+          "cantidadRecibida": 300,
+          "cantidadConforme": 290,
+          "cantidadRechazada": 10,
+          "motivoRechazo": "10 bolsas con humedad"
+        },
+        {
+          "idDetalleOrden": 2,
+          "cantidadRecibida": 200,
+          "cantidadConforme": 200,
+          "cantidadRechazada": 0
+        }
+      ]
+    },
+    {
+      "idInspeccion": 11,
+      "idRecepcion": 11,
+      "idOrden": 6,
+      "fechaInspeccion": "2026-11-18T09:00:00",
+      "detalles": [
+        {
+          "idDetalleOrden": 1,
+          "cantidadRecibida": 200,
+          "cantidadConforme": 200,
+          "cantidadRechazada": 0
+        },
+        {
+          "idDetalleOrden": 2,
+          "cantidadRecibida": 100,
+          "cantidadConforme": 96,
+          "cantidadRechazada": 4,
+          "motivoRechazo": "4 botellas vencidas"
+        }
+      ]
     }
   ],
   "recepcionesValidadas": [
@@ -260,6 +386,60 @@
           "idDetalleOrden": 2,
           "cantidadRecibida": 70,
           "cantidadAceptada": 70
+        }
+      ]
+    },
+    {
+      "idRecepcion": 8,
+      "idOrden": 4,
+      "estado": "Validada",
+      "fechaValidacion": "2026-11-16T10:00:00",
+      "detalles": [
+        {
+          "idDetalleOrden": 1,
+          "cantidadRecibida": 200,
+          "cantidadAceptada": 200
+        },
+        {
+          "idDetalleOrden": 2,
+          "cantidadRecibida": 150,
+          "cantidadAceptada": 150
+        }
+      ]
+    },
+    {
+      "idRecepcion": 9,
+      "idOrden": 5,
+      "estado": "Validada",
+      "fechaValidacion": "2026-11-17T10:00:00",
+      "detalles": [
+        {
+          "idDetalleOrden": 1,
+          "cantidadRecibida": 300,
+          "cantidadAceptada": 290
+        },
+        {
+          "idDetalleOrden": 2,
+          "cantidadRecibida": 200,
+          "cantidadAceptada": 200
+        }
+      ]
+    },
+    {
+      "idRecepcion": 11,
+      "idOrden": 6,
+      "estado": "Validada",
+      "fechaValidacion": "2026-11-18T10:00:00",
+      "detalles": [
+        {
+          "idDetalleOrden": 1,
+          "cantidadRecibida": 200,
+          "cantidadAceptada": 200
+        },
+        {
+          "idDetalleOrden": 2,
+          "cantidadRecibida": 100,
+          "cantidadAceptada": 96
         }
       ]
     }

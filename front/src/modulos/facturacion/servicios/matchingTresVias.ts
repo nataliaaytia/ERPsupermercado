@@ -17,6 +17,7 @@ import { conciliarConRecepciones } from './conciliacionRecepciones';
 import { analizarDiferenciasPrecio } from './diferenciasPrecio';
 import { analizarDiferenciasProducto } from './diferenciasProductoCantidad';
 import { estadoReevaluacion, registrarEvaluacion } from './historialMatching';
+import { registrarResultadoMatchingApi } from './facturasApi';
 
 /** Estados de una versión ya remitida que admiten ejecutar el matching. */
 const ESTADOS_REMITIDOS: Factura['estado'][] = ['Registrada', 'Con inconsistencias', 'Validada'];
@@ -133,15 +134,33 @@ export async function ejecutarMatching(idFactura: number): Promise<ResultadoMatc
     );
   }
 
+  // Evalúa con los datos recién consultados.
+  const compras = obtenerCompras();
+  const evaluada = compras.facturas.find((item) => item.idFactura === idFactura);
+  if (!evaluada) throw new Error('La factura ya no existe.');
+  if (!esRemitida(evaluada)) throw new Error('Primero remite esta versión de la factura a matching.');
+  const resultado = evaluarTresVias(compras, evaluada);
+  // Conserva el historial por versión (SCRUM-678); sin cambios no registra otro resultado.
+  const historialMatching = registrarEvaluacion(compras, evaluada, resultado);
+  const intento = historialMatching[historialMatching.length - 1];
+
+  // El resultado se guarda en el servidor antes de mostrarse (lo usa el KPI-06).
+  await registrarResultadoMatchingApi(idFactura, {
+    versionFactura: intento.version,
+    intento: intento.intento,
+    conforme: resultado.conforme,
+    totalOrden: resultado.totalOrden,
+    totalFacturado: resultado.totalFacturado,
+    observacion: [
+      ...resultado.lineas.filter((linea) => !linea.conforme).map((linea) => `${linea.descripcion}: ${linea.observacion}`),
+      ...resultado.observaciones,
+    ].join(' '),
+  });
+
   let guardado: ResultadoMatching | undefined;
   actualizarCompras((actual) => {
     const factura = actual.facturas.find((item) => item.idFactura === idFactura);
     if (!factura) throw new Error('La factura ya no existe.');
-    if (!esRemitida(factura)) throw new Error('Primero remite esta versión de la factura a matching.');
-
-    const resultado = evaluarTresVias(actual, factura);
-    // Conserva el historial por versión (SCRUM-678); sin cambios no registra otro resultado.
-    const historialMatching = registrarEvaluacion(actual, factura, resultado);
     const condicion = catalogos.condicionesPagoFactura.find((item) => item.codigo === factura.condicionPago);
     guardado = resultado;
 

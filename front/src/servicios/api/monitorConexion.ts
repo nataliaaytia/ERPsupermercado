@@ -7,10 +7,10 @@
  * que se recarguen sus datos.
  */
 import { useSyncExternalStore } from 'react';
-import { conexion } from './configuracion';
+import { conexion, configuracionApi } from './configuracion';
 import { endpoints } from './endpoints';
 
-export type IdServidor = 'proveedores' | 'cotizaciones' | 'ordenes' | 'recepcion';
+export type IdServidor = 'proveedores' | 'cotizaciones' | 'ordenes' | 'recepcion' | 'facturacion';
 
 interface Servidor {
   id: IdServidor;
@@ -35,6 +35,12 @@ const SERVIDORES: Servidor[] = [
     verificacion: endpoints.recepcion.existencia(1),
     activo: conexion.recepcion,
   },
+  {
+    id: 'facturacion',
+    nombre: 'Facturación',
+    verificacion: `${configuracionApi.facturacion}/api/facturas?tamano=1`,
+    activo: conexion.facturacion,
+  },
 ];
 
 const INTERVALO_MS = 3000;
@@ -42,6 +48,8 @@ const TIEMPO_ESPERA_MS = 2500;
 
 /** Nombres de los servidores que no responden (vacío = todo conectado). */
 let caidos: readonly string[] = [];
+/** Identificadores de los servidores que no responden (mismo orden que `caidos`). */
+let idsCaidos: readonly IdServidor[] = [];
 const estadoPorServidor = new Map<IdServidor, boolean>();
 let temporizador: number | undefined;
 const oyentes = new Set<() => void>();
@@ -76,9 +84,11 @@ export async function verificarServidores(): Promise<void> {
     if (antes === false && ahora) alReconectar.get(servidor.id)?.forEach((accion) => accion());
   });
 
-  const nuevos = activos.filter((_, indice) => !resultados[indice]).map((servidor) => servidor.nombre);
+  const sinRespuesta = activos.filter((_, indice) => !resultados[indice]);
+  const nuevos = sinRespuesta.map((servidor) => servidor.nombre);
   if (nuevos.join('|') !== caidos.join('|')) {
     caidos = nuevos;
+    idsCaidos = sinRespuesta.map((servidor) => servidor.id);
     oyentes.forEach((oyente) => oyente());
   }
 }
@@ -119,5 +129,16 @@ export function useServidoresCaidos(): readonly string[] {
       return () => oyentes.delete(oyente);
     },
     () => caidos,
+  );
+}
+
+/** Identificadores de los servidores caídos. */
+export function useIdsServidoresCaidos(): readonly IdServidor[] {
+  return useSyncExternalStore(
+    (oyente) => {
+      oyentes.add(oyente);
+      return () => oyentes.delete(oyente);
+    },
+    () => idsCaidos,
   );
 }

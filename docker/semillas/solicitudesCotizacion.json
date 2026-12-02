@@ -51,5 +51,58 @@
     "proveedoresIds": [
       4
     ]
+  },
+  {
+    "idSolicitud": 6,
+    "requisicion": 10,
+    "fecha": "2026-11-09",
+    "fechaLimite": "2026-11-11",
+    "estado": "Cerrada",
+    "proveedoresIds": [
+      5,
+      1
+    ]
+  },
+  {
+    "idSolicitud": 7,
+    "requisicion": 11,
+    "fecha": "2026-11-10",
+    "fechaLimite": "2026-11-12",
+    "estado": "Cerrada",
+    "proveedoresIds": [
+      1,
+      5
+    ]
+  },
+  {
+    "idSolicitud": 8,
+    "requisicion": 12,
+    "fecha": "2026-11-11",
+    "fechaLimite": "2026-11-13",
+    "estado": "Cerrada",
+    "proveedoresIds": [
+      2
+    ]
+  },
+  {
+    "idSolicitud": 9,
+    "requisicion": 13,
+    "fecha": "2026-11-11",
+    "fechaLimite": "2026-11-13",
+    "estado": "Cerrada",
+    "proveedoresIds": [
+      4
+    ]
+  },
+  {
+    "idSolicitud": 10,
+    "requisicion": 14,
+    "fecha": "2026-11-13",
+    "fechaLimite": "2026-11-15",
+    "estado": "Cerrada",
+    "proveedoresIds": [
+      1,
+      3
+    ]
   }
 ]

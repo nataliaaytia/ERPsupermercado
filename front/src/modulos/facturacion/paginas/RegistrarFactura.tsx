@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { AlertCircle } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useCompras } from '../../../estado/useCompras';
@@ -6,7 +6,8 @@ import { catalogos } from '../../../config/catalogos';
 import { fechaHoy } from '../../../utilidades/fechas';
 import { moneda, redondear } from '../../../utilidades/formato';
 import type { OrdenCompra } from '../../ordenesCompra/tipos';
-import { buscarFacturaDuplicada, calcularImportesLinea, corregirFactura, esFacturaEditable, importeOrden, lineasFacturables, ordenesFacturables, proveedorDeOrden, registrarFactura, type LineaFacturable } from '../servicios/facturas';
+import { buscarFacturaDuplicada, calcularImportesLinea, esFacturaEditable, importeOrden, lineasFacturables, ordenesFacturables, proveedorDeOrden, type LineaFacturable } from '../servicios/facturas';
+import { cargarFacturasDesdeApi, corregirFacturaApi, FacturaDuplicadaError, registrarFacturaApi } from '../servicios/facturasApi';
 import { conciliarConRecepciones } from '../servicios/conciliacionRecepciones';
 import ConciliacionRecepciones from '../componentes/ConciliacionRecepciones';
 import { analizarDiferenciasPrecio } from '../servicios/diferenciasPrecio';
@@ -54,6 +55,7 @@ function FormularioFactura({ orden, factura }: { orden: OrdenCompra; factura?: F
   const [fechaEmision, setFechaEmision] = useState(factura?.fechaEmision ?? fechaHoy());
   const [condicionPago, setCondicionPago] = useState<string>(factura?.condicionPago ?? catalogos.condicionesPagoFactura[0].codigo);
   const [error, setError] = useState('');
+  const [guardando, setGuardando] = useState(false);
   const [valores, setValores] = useState<Record<number, LineaFormulario>>(() => {
     const usarRecepcion = lineas.some((linea) => linea.cantidadPorFacturar > 0);
     return Object.fromEntries(lineas.map((linea) => {
@@ -150,13 +152,15 @@ function FormularioFactura({ orden, factura }: { orden: OrdenCompra; factura?: F
     });
   };
 
-  const guardar = (evento: FormEvent<HTMLFormElement>) => {
+  const guardar = async (evento: FormEvent<HTMLFormElement>) => {
     evento.preventDefault();
     setError('');
     if (facturaDuplicada) {
       mostrarDuplicado();
       return;
     }
+    if (!proveedor || guardando) return;
+    setGuardando(true);
     try {
       const datos: DatosRegistroFactura = {
         numeroFactura,
@@ -167,16 +171,25 @@ function FormularioFactura({ orden, factura }: { orden: OrdenCompra; factura?: F
         moneda: 'BOB',
         detalles: Object.entries(valores).map(([id, valor]) => ({ idDetalleOrden: Number(id), cantidad: valor.cantidad, precioUnitario: valor.precioUnitario, descuento: valor.descuento, impuestoAdicional: valor.impuestoAdicional })),
       };
-      if (factura) corregirFactura(factura.idFactura, versionInicial, datos);
-      else registrarFactura(datos);
+      // SCRUM-663/665: el servidor guarda el borrador o crea la nueva versión.
+      if (factura) await corregirFacturaApi(factura.idFactura, versionInicial, datos);
+      else await registrarFacturaApi(datos, proveedor.idProveedor);
       navegar('/facturacion/validacion');
     } catch (fallo) {
-      setError(fallo instanceof Error ? fallo.message : 'No se pudo guardar la factura.');
+      if (fallo instanceof FacturaDuplicadaError) {
+        // SCRUM-664: el servidor detectó el duplicado; se recargan las facturas para mostrarlo.
+        await cargarFacturasDesdeApi().catch(() => undefined);
+        setError(`${fallo.message} Número registrado: ${fallo.numeroFacturaExistente}.`);
+      } else {
+        setError(fallo instanceof Error ? fallo.message : 'No se pudo guardar la factura.');
+      }
+    } finally {
+      setGuardando(false);
     }
   };
 
   return (
-    <form className="tarjeta factura-registro" onSubmit={guardar}>
+    <form className="tarjeta factura-registro" onSubmit={(evento) => void guardar(evento)}>
       <header className="resumen">
         <h2>Factura de {proveedor?.razonSocial ?? 'proveedor'} · {orden.numero}</h2>
         <span className="etiqueta etiqueta--info">{factura ? `Corrección · Versión ${versionInicial} → ${versionInicial + 1}` : 'Borrador · Versión 1'}</span>
@@ -187,7 +200,7 @@ function FormularioFactura({ orden, factura }: { orden: OrdenCompra; factura?: F
           titulo="Lo que hay que corregir"
         />
       ) : null}
-      <p className="texto-secundario">{factura ? 'Corrige los datos del documento. La versión anterior se conservará al guardar los cambios válidos.' : 'Almacenamiento local: los borradores se guardan en este navegador.'}</p>
+      <p className="texto-secundario">{factura ? 'Corrige los datos del documento. La versión anterior se conservará al guardar los cambios válidos.' : 'El borrador queda guardado y podrás corregirlo hasta remitirlo a matching.'}</p>
       <div className="factura-registro__campos">
         <label className="campo">
           Número de factura
@@ -316,9 +329,9 @@ function FormularioFactura({ orden, factura }: { orden: OrdenCompra; factura?: F
       <div className="acciones">
         <button
           type={facturaDuplicada ? 'button' : 'submit'}
-          disabled={!proveedor}
+          disabled={!proveedor || guardando}
           onClick={facturaDuplicada ? mostrarDuplicado : undefined}
-        >{factura ? 'Guardar corrección' : 'Guardar borrador'}</button>
+        >{guardando ? 'Guardando…' : factura ? 'Guardar corrección' : 'Guardar borrador'}</button>
         {factura && <button type="button" className="btn-secundario" onClick={() => navegar('/facturacion/validacion')}>Cancelar</button>}
       </div>
       <dialog
@@ -366,8 +379,25 @@ export default function RegistrarFactura() {
   const [parametros] = useSearchParams();
   const navegar = useNavigate();
   const idEdicion = parametros.get('editar');
+  // Facturas del servidor: se necesitan para detectar duplicados y saldos por facturar.
+  const [cargando, setCargando] = useState(true);
+  const [errorCarga, setErrorCarga] = useState('');
+  useEffect(() => {
+    let vigente = true;
+    cargarFacturasDesdeApi()
+      .catch((fallo: unknown) => vigente && setErrorCarga(fallo instanceof Error ? fallo.message : 'No se pudieron consultar las facturas.'))
+      .finally(() => vigente && setCargando(false));
+    return () => {
+      vigente = false;
+    };
+  }, []);
   const disponibles = ordenesFacturables(compras);
   const orden = disponibles.find((item) => String(item.idOrden) === idOrden);
+
+  if (cargando) return <p className="estado-vacio">Cargando facturas…</p>;
+  if (errorCarga) {
+    return <p className="alerta alerta--error" role="alert">{errorCarga}</p>;
+  }
 
   if (idEdicion !== null) {
     const factura = compras.facturas.find((item) => String(item.idFactura) === idEdicion);

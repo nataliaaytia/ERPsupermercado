@@ -1,382 +1,246 @@
 import { useEffect, useState } from 'react';
-import { ClipboardCheck } from 'lucide-react';
+import { CalendarDays, ChevronRight, FileCheck2 } from 'lucide-react';
+import { Aparecer, DonaAnimada, NumeroAnimado } from '../componentes/animaciones';
 import { useSesion } from '../../../contexto/SesionContext';
 import { ErrorApi } from '../../../servicios/api/clienteHttp';
-import { fechaHoy, formatearFecha, formatearFechaHora } from '../../../utilidades/fechas';
-import { consultarKpi06, type FiltroKpi06 } from '../servicios/dashboardFacturacionApi';
-import type { DashboardKpi06Api } from '../tipos';
+import { fechaHoy, formatearFecha, sumarDias } from '../../../utilidades/fechas';
+import { moneda } from '../../../utilidades/formato';
+import { consultarKpi06 } from '../servicios/dashboardFacturacionApi';
+import type { DashboardKpi06Api, SemaforoKpi06 } from '../tipos';
 import './DashboardFacturacion.css';
 
-interface EstadoConsulta {
-  clave: string;
-  datos: DashboardKpi06Api | null;
-  error: string;
-}
+type Rango = 'hoy' | 'semana' | 'mes' | 'trimestre' | 'personalizado';
 
-function esFechaCalendario(valor: string): boolean {
-  const partes = /^(\d{4})-(\d{2})-(\d{2})$/.exec(valor);
-  if (!partes) return false;
-  const [anio, mes, dia] = partes.slice(1).map(Number);
-  const fecha = new Date(Date.UTC(anio, mes - 1, dia));
-  return (
-    fecha.getUTCFullYear() === anio &&
-    fecha.getUTCMonth() === mes - 1 &&
-    fecha.getUTCDate() === dia
-  );
-}
+const RANGOS: { id: Exclude<Rango, 'personalizado'>; etiqueta: string; dias: number }[] = [
+  { id: 'hoy', etiqueta: 'Hoy', dias: 0 },
+  { id: 'semana', etiqueta: 'Última semana', dias: 6 },
+  { id: 'mes', etiqueta: 'Último mes', dias: 29 },
+  { id: 'trimestre', etiqueta: 'Último trimestre', dias: 89 },
+];
 
-function errorDe(fallo: unknown): string {
+const SEMAFORO: Record<SemaforoKpi06, { clase: string; texto: string }> = {
+  VERDE: { clase: 'verde', texto: 'Cumple la meta' },
+  AMARILLO: { clase: 'amarillo', texto: 'Existen diferencias que requieren revisión' },
+  ROJO: { clase: 'rojo', texto: 'Alto nivel de inconsistencias' },
+  SIN_DATOS: { clase: 'sin-datos', texto: 'Sin facturas evaluadas en el periodo' },
+};
+
+const VISIBLES = 5;
+const formato = new Intl.NumberFormat('es-BO', { maximumFractionDigits: 1 });
+const porcentaje = (valor: number) => `${formato.format(valor)}%`;
+const ETIQUETA_RANGO: Record<Rango, string> = {
+  hoy: 'Hoy',
+  semana: 'Última semana',
+  mes: 'Último mes',
+  trimestre: 'Último trimestre',
+  personalizado: 'Personalizado',
+};
+
+function mensajeError(fallo: unknown): string {
   if (fallo instanceof ErrorApi && fallo.estado === 403) {
-    return 'Tu sesión no tiene permiso para consultar el dashboard de control de facturación.';
+    return 'Tu usuario no tiene permiso para consultar el control de facturación.';
   }
-  return fallo instanceof Error
-    ? fallo.message
-    : 'No se pudo consultar KPI-06.';
+  if (fallo instanceof ErrorApi && fallo.estado === 0) {
+    return 'No se pudo conectar con Facturación. Intenta nuevamente en unos momentos.';
+  }
+  return 'No se pudo consultar el control de facturación.';
 }
 
-function formatoPorcentaje(valor: number): string {
-  return `${new Intl.NumberFormat('es-BO', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(valor)} %`;
-}
-
+/** SCRUM-690 · Dashboard de control de facturación (KPI-06: facturas conciliadas correctamente). */
 export default function DashboardFacturacion() {
   const { usuario } = useSesion();
   const hoy = fechaHoy();
-  const [filtro, setFiltro] = useState<FiltroKpi06>(() => ({
-    fechaDesde: `${hoy.slice(0, 7)}-01`,
-    fechaHasta: hoy,
-    fechaCorte: hoy,
-  }));
-  const [revision, setRevision] = useState(0);
-  const [verDetalle, setVerDetalle] = useState(false);
-  const [consulta, setConsulta] = useState<EstadoConsulta>({
+  const [rango, setRango] = useState<Rango>('mes');
+  const [periodo, setPeriodo] = useState({ desde: sumarDias(hoy, -29), hasta: hoy });
+  const [verTodas, setVerTodas] = useState(false);
+
+  const valido = periodo.desde !== '' && periodo.hasta !== '' && periodo.desde <= periodo.hasta && periodo.hasta <= hoy;
+  const rol = usuario?.rol ?? '';
+  const clave = `${periodo.desde}|${periodo.hasta}|${rol}`;
+  const [consulta, setConsulta] = useState<{ clave: string; datos: DashboardKpi06Api | null; error: string }>({
     clave: '',
     datos: null,
     error: '',
   });
 
-  const valido =
-    esFechaCalendario(filtro.fechaDesde) &&
-    esFechaCalendario(filtro.fechaHasta) &&
-    esFechaCalendario(filtro.fechaCorte) &&
-    filtro.fechaDesde <= filtro.fechaHasta &&
-    filtro.fechaHasta <= hoy &&
-    filtro.fechaCorte <= hoy;
-  const { fechaDesde, fechaHasta, fechaCorte } = filtro;
-  const rolUsuario = usuario?.rol.trim() ?? '';
-  const claveConsulta = [
-    fechaDesde,
-    fechaHasta,
-    fechaCorte,
-    rolUsuario,
-    revision,
-  ].join(':');
-  const cargando = valido && consulta.clave !== claveConsulta;
-  const datos =
-    consulta.clave === claveConsulta ? consulta.datos : null;
-  const error = consulta.clave === claveConsulta ? consulta.error : '';
-
   useEffect(() => {
+    if (!valido || !rol) return;
     let vigente = true;
-    if (!valido) return;
-
-    void consultarKpi06({ fechaDesde, fechaHasta, fechaCorte }, rolUsuario)
-      .then((resultado) => {
-        if (!vigente) return;
-        setConsulta({ clave: claveConsulta, datos: resultado, error: '' });
-      })
-      .catch((fallo: unknown) => {
-        if (!vigente) return;
-        setConsulta({
-          clave: claveConsulta,
-          datos: null,
-          error: errorDe(fallo),
-        });
-      });
-
+    consultarKpi06({ fechaDesde: periodo.desde, fechaHasta: periodo.hasta, fechaCorte: periodo.hasta }, rol)
+      .then((datos) => vigente && setConsulta({ clave, datos, error: '' }))
+      .catch((fallo: unknown) => vigente && setConsulta({ clave, datos: null, error: mensajeError(fallo) }));
     return () => {
       vigente = false;
     };
-  }, [
-    claveConsulta,
-    fechaCorte,
-    fechaDesde,
-    fechaHasta,
-    rolUsuario,
-    valido,
-  ]);
+    // La clave resume periodo y rol.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [valido, clave]);
 
-  function cambiarFiltro(campo: keyof FiltroKpi06, valor: string) {
-    setFiltro((actual) => ({ ...actual, [campo]: valor }));
-  }
+  const cargando = valido && consulta.clave !== clave;
+  const datos = valido && !cargando ? consulta.datos : null;
+  const error = valido && !cargando ? consulta.error : '';
 
-  const porcentaje =
-    datos?.totalFacturasEvaluadas === 0
-      ? 'Sin datos'
-      : datos
-        ? formatoPorcentaje(datos.porcentajeConciliadas)
-        : '—';
+  const elegirRango = (id: Rango) => {
+    setRango(id);
+    setVerTodas(false);
+    const opcion = RANGOS.find((item) => item.id === id);
+    if (opcion) setPeriodo({ desde: sumarDias(hoy, -opcion.dias), hasta: hoy });
+  };
+  const cambiarFecha = (campo: 'desde' | 'hasta', valor: string) => {
+    setRango('personalizado');
+    setPeriodo((actual) => ({ ...actual, [campo]: valor }));
+  };
+
+  const semaforo = datos ? SEMAFORO[datos.semaforo] : SEMAFORO.SIN_DATOS;
+  const valor = datos?.porcentajeConciliadas ?? 0;
+  // Observadas primero; luego las conciliadas.
+  const facturas = datos
+    ? [...datos.detalleFacturas].sort((a, b) => Number(a.conciliadaCorrectamente) - Number(b.conciliadaCorrectamente))
+    : [];
+  const visibles = verTodas ? facturas : facturas.slice(0, VISIBLES);
 
   return (
     <div className="dashboard-facturacion">
-      <section
-        className="tarjeta dashboard-facturacion__filtros"
-        aria-label="Filtros de KPI-06"
-      >
-        <header className="dashboard-facturacion__encabezado">
-          <div>
-            <h2>Dashboard de control de facturación</h2>
-            <p className="texto-secundario">
-              KPI-06 · Facturas conciliadas correctamente
-            </p>
-          </div>
-          <ClipboardCheck size={28} aria-hidden="true" />
-        </header>
+      <div className="dashboard-facturacion__barra">
+        <p className="texto-secundario">
+          Facturas comparadas con su orden de compra y su recepción entre el {formatearFecha(periodo.desde)} y el{' '}
+          {formatearFecha(periodo.hasta)}.
+        </p>
+        <label className="dashboard-facturacion__periodo">
+          <CalendarDays size={16} aria-hidden="true" />
+          <span className="sr-solo">Periodo</span>
+          <select value={rango} onChange={(e) => elegirRango(e.target.value as Rango)} aria-label="Periodo">
+            {(Object.keys(ETIQUETA_RANGO) as Rango[]).map((id) => (
+              <option key={id} value={id}>
+                {ETIQUETA_RANGO[id]}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
 
-        <div className="dashboard-facturacion__fechas">
+      {rango === 'personalizado' && (
+        <Aparecer className="tarjeta dashboard-facturacion__fechas">
           <label className="campo">
             Desde
-            <input
-              type="date"
-              value={filtro.fechaDesde}
-              max={hoy}
-              onChange={(evento) =>
-                cambiarFiltro('fechaDesde', evento.target.value)
-              }
-            />
+            <input type="date" value={periodo.desde} max={hoy} onChange={(e) => cambiarFecha('desde', e.target.value)} />
           </label>
           <label className="campo">
             Hasta
-            <input
-              type="date"
-              value={filtro.fechaHasta}
-              max={hoy}
-              onChange={(evento) =>
-                cambiarFiltro('fechaHasta', evento.target.value)
-              }
-            />
+            <input type="date" value={periodo.hasta} max={hoy} onChange={(e) => cambiarFecha('hasta', e.target.value)} />
           </label>
-          <label className="campo">
-            Fecha de corte
-            <input
-              type="date"
-              value={filtro.fechaCorte}
-              max={hoy}
-              onChange={(evento) =>
-                cambiarFiltro('fechaCorte', evento.target.value)
-              }
-            />
-          </label>
-        </div>
-
-        <div className="acciones">
-          <button
-            type="button"
-            className="btn-secundario"
-            onClick={() => setRevision((actual) => actual + 1)}
-            disabled={!valido || cargando}
-          >
-            Actualizar dashboard
-          </button>
-        </div>
-
-        <p className="texto-secundario">
-          El backend consolida las evaluaciones vigentes al corte y devuelve
-          tanto el KPI como su desglose. La vista no calcula el indicador sobre
-          datos parciales.
-        </p>
-        {!valido && (
-          <p className="alerta alerta--error" role="alert">
-            Revisa las fechas: el período debe ser válido, Hasta no puede ser
-            anterior a Desde ni posterior a hoy, y la fecha de corte no puede
-            superar hoy.
-          </p>
-        )}
-      </section>
-
-      {cargando && (
-        <p className="texto-secundario" role="status">
-          Consultando KPI-06 y las evaluaciones vigentes…
-        </p>
+        </Aparecer>
       )}
 
-      {!cargando && error && (
+      {!valido && (
+        <p className="alerta alerta--error" role="alert">
+          Selecciona fechas válidas: Desde debe ser anterior o igual a Hasta, y Hasta no puede superar hoy.
+        </p>
+      )}
+      {cargando && <div className="dashboard-facturacion__cargando" aria-label="Cargando" />}
+      {error && (
         <p className="alerta alerta--error" role="alert">
           {error}
         </p>
       )}
 
-      {!cargando && !error && datos && (
+      {datos && (
         <>
-          {datos.semaforo === 'SIN_DATOS' ? (
-            <p className="estado-vacio">
-              No hay resultados vigentes de matching entre el{' '}
-              {formatearFecha(datos.fechaDesde ?? filtro.fechaDesde)} y el{' '}
-              {formatearFecha(datos.fechaHasta ?? filtro.fechaHasta)} al corte
-              del {formatearFecha(datos.fechaCorte)}.
-            </p>
-          ) : (
-            <section
-              className={`tarjeta dashboard-facturacion__kpi dashboard-facturacion__kpi--${datos.semaforo.toLowerCase()}`}
-              aria-label="Resultado de KPI-06"
-            >
-              <header>
-                <span className="texto-secundario">{datos.codigoKpi}</span>
-                <span className="etiqueta">
-                  {datos.semaforo.replace('_', ' ')}
-                </span>
-              </header>
-              <h3>{datos.nombreKpi}</h3>
-              <p className="dashboard-facturacion__valor">{porcentaje}</p>
-              <div className="dashboard-facturacion__resumen">
-                <p>
-                  <strong>
-                    {datos.facturasConciliadasCorrectamente}
-                  </strong>{' '}
-                  facturas conciliadas correctamente de{' '}
-                  <strong>{datos.totalFacturasEvaluadas}</strong> evaluadas
+          <Aparecer orden={0}>
+            <article className={`tarjeta animacion-elevar dashboard-facturacion__kpi dashboard-facturacion__kpi--${semaforo.clase}`}>
+              <div className="dashboard-facturacion__kpi-texto">
+                <h3>Facturas conciliadas</h3>
+                <p className="dashboard-facturacion__valor">
+                  {datos.totalFacturasEvaluadas ? <NumeroAnimado valor={valor} porcentaje /> : '—'}
                 </p>
-                <p>
-                  {datos.facturasConDiferencias} con diferencias · Meta{' '}
-                  {formatoPorcentaje(datos.metaPorcentaje)}
-                  {datos.cumpleMeta ? ' · Meta alcanzada' : ''}
+                <p className="dashboard-facturacion__meta">
+                  <span className="dashboard-facturacion__punto animacion-latido" aria-hidden="true" />
+                  Meta: ≥ {porcentaje(datos.metaPorcentaje)}
+                  <span className="texto-secundario"> · {semaforo.texto}</span>
                 </p>
-                <p>
-                  Período {formatearFecha(datos.fechaDesde ?? filtro.fechaDesde)}{' '}
-                  al {formatearFecha(datos.fechaHasta ?? filtro.fechaHasta)} ·
-                  corte {formatearFecha(datos.fechaCorte)}
-                </p>
-              </div>
-              <p className="texto-secundario">{datos.interpretacion}</p>
-              {datos.evaluacionesHistoricasDescartadasPorVigencia > 0 && (
                 <p className="texto-secundario">
-                  Evaluaciones históricas descartadas por vigencia:{' '}
-                  {datos.evaluacionesHistoricasDescartadasPorVigencia}.
+                  <NumeroAnimado valor={datos.facturasConciliadasCorrectamente} /> de{' '}
+                  <NumeroAnimado valor={datos.totalFacturasEvaluadas} /> facturas coinciden con su orden y su recepción.
                 </p>
-              )}
-              <button
-                type="button"
-                className="btn-secundario"
-                aria-expanded={verDetalle}
-                aria-controls="detalle-kpi-06"
-                onClick={() => setVerDetalle((actual) => !actual)}
-              >
-                {verDetalle
-                  ? 'Cerrar detalle de facturas'
-                  : 'Abrir detalle de facturas evaluadas'}
-              </button>
-            </section>
-          )}
-
-          {datos.semaforo === 'SIN_DATOS' && (
-            <section className="tarjeta dashboard-facturacion__sin-datos">
-              <h3>
-                KPI-06 · Facturas conciliadas correctamente: Sin datos
-              </h3>
-              <p>
-                {datos.facturasConciliadasCorrectamente} facturas conciliadas
-                correctamente de {datos.totalFacturasEvaluadas} evaluadas.
-              </p>
-              <p>
-                Período {formatearFecha(datos.fechaDesde ?? filtro.fechaDesde)}{' '}
-                al {formatearFecha(datos.fechaHasta ?? filtro.fechaHasta)} ·
-                corte {formatearFecha(datos.fechaCorte)}.
-              </p>
-              <p>
-                El backend no encontró evaluaciones vigentes para este período
-                y corte. No se interpreta el resultado como un porcentaje
-                calculado sobre cero facturas.
-              </p>
-              <p className="texto-secundario">{datos.interpretacion}</p>
-            </section>
-          )}
-
-          {verDetalle && datos.totalFacturasEvaluadas > 0 && (
-            <section
-              className="tarjeta dashboard-facturacion__detalle"
-              id="detalle-kpi-06"
-              aria-label="Facturas incluidas en KPI-06"
-            >
-              <h3>Facturas evaluadas incluidas en KPI-06</h3>
-              <p className="texto-secundario">
-                Una evaluación vigente por factura al corte del{' '}
-                {formatearFecha(datos.fechaCorte)}. Las filas corresponden al
-                mismo período y respuesta consolidada del indicador.
-              </p>
-              <div className="tabla-contenedor">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Factura</th>
-                      <th>Proveedor</th>
-                      <th>Resultado de matching</th>
-                      <th>Estado de conciliación</th>
-                      <th>Fecha de evaluación</th>
-                      <th>Evaluación vigente</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {datos.detalleFacturas.map((factura) => (
-                      <tr
-                        key={`${factura.idFactura}-${factura.idValidacionVigente}`}
-                      >
-                        <td>
-                          <strong>{factura.numeroFactura}</strong>
-                          <div className="texto-secundario">
-                            Factura #{factura.idFactura} · Orden #
-                            {factura.idOrden}
-                          </div>
-                        </td>
-                        <td>
-                          {factura.razonSocialProveedor}
-                          <div className="texto-secundario">
-                            Proveedor #{factura.idProveedor}
-                          </div>
-                        </td>
-                        <td>
-                          {factura.estadoMatching}
-                          {factura.detalleDiferencia &&
-                            factura.estadoMatching !== 'CONFORME' && (
-                              <div className="texto-secundario">
-                                {factura.detalleDiferencia}
-                              </div>
-                            )}
-                        </td>
-                        <td>
-                          <span
-                            className={
-                              factura.conciliadaCorrectamente
-                                ? 'etiqueta etiqueta--exito'
-                                : 'etiqueta etiqueta--advertencia'
-                            }
-                          >
-                            {factura.conciliadaCorrectamente
-                              ? 'Conciliada correctamente'
-                              : 'Con diferencias'}
-                          </span>
-                        </td>
-                        <td>
-                          {formatearFechaHora(
-                            factura.fechaEvaluacionVigente,
-                          )}
-                        </td>
-                        <td>
-                          Validación #{factura.idValidacionVigente}
-                          {factura.versionVigente !== null &&
-                            ` · Versión ${factura.versionVigente}`}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
               </div>
-            </section>
+              <span className="dashboard-facturacion__icono">
+                <FileCheck2 size={44} aria-hidden="true" />
+              </span>
+            </article>
+          </Aparecer>
+
+          {datos.totalFacturasEvaluadas === 0 ? (
+            <Aparecer orden={1}>
+              <p className="estado-vacio">No hay facturas evaluadas en este periodo.</p>
+            </Aparecer>
+          ) : (
+            <div className="dashboard-facturacion__paneles">
+              <Aparecer orden={1} className="tarjeta animacion-elevar dashboard-facturacion__panel">
+                <h3>Estado de conciliación</h3>
+                <div className="dashboard-facturacion__dona-contenedor">
+                  <DonaAnimada valor={valor} etiqueta="Conciliadas" descripcion={`${porcentaje(valor)} de facturas conciliadas`} />
+                </div>
+                <ul className="dashboard-facturacion__leyenda">
+                  <li>
+                    <span className="dashboard-facturacion__muestra dashboard-facturacion__muestra--conciliada" />
+                    Conciliadas <strong>{datos.facturasConciliadasCorrectamente}</strong>
+                  </li>
+                  <li>
+                    <span className="dashboard-facturacion__muestra" />
+                    Observadas <strong>{datos.facturasConDiferencias}</strong>
+                  </li>
+                </ul>
+              </Aparecer>
+
+              <Aparecer orden={2} className="tarjeta animacion-elevar dashboard-facturacion__panel">
+                <h3>Facturas observadas</h3>
+                <div className="tabla-contenedor">
+                  <table className="dashboard-facturacion__tabla">
+                    <thead>
+                      <tr>
+                        <th>N.º factura</th>
+                        <th>Estado</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {visibles.map((factura, indice) => (
+                        <tr key={factura.idFactura} style={{ animationDelay: `${200 + indice * 70}ms` }}>
+                          <td>
+                            <strong>{factura.numeroFactura}</strong>
+                            <span className="dashboard-facturacion__sub">
+                              {factura.razonSocialProveedor}
+                              {factura.montoTotal !== null && ` · ${moneda(factura.montoTotal)}`}
+                            </span>
+                          </td>
+                          <td>
+                            <span className="dashboard-facturacion__estado">
+                              <span
+                                className={`dashboard-facturacion__punto-estado ${
+                                  factura.conciliadaCorrectamente ? 'dashboard-facturacion__punto-estado--ok' : ''
+                                }`}
+                                aria-hidden="true"
+                              />
+                              {factura.conciliadaCorrectamente ? 'Sin diferencias' : 'Con diferencias'}
+                            </span>
+                            {!factura.conciliadaCorrectamente && (
+                              <span className="dashboard-facturacion__sub">{factura.detalleDiferencia}</span>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                {facturas.length > VISIBLES && (
+                  <button type="button" className="dashboard-facturacion__ver-mas" onClick={() => setVerTodas(!verTodas)}>
+                    {verTodas ? 'Ver menos' : 'Ver más'} <ChevronRight size={16} aria-hidden="true" />
+                  </button>
+                )}
+              </Aparecer>
+            </div>
           )}
         </>
       )}
-
     </div>
   );
 }

@@ -32,7 +32,7 @@ public interface FacturaProveedorRepository
 
     @Query("""
             SELECT f FROM FacturaProveedor f
-            WHERE UPPER(f.estado) NOT IN ('ANULADA', 'SALDADA')
+            WHERE UPPER(f.estado) NOT IN ('ANULADA', 'SALDADA', 'BORRADOR', 'RECHAZADA', 'RECHAZADA_FACTURACION')
               AND COALESCE(f.saldoPendiente, f.montoTotal) > 0
               AND (:idProveedor IS NULL OR f.idProveedor = :idProveedor)
               AND (:fechaDesde IS NULL OR f.fechaVencimiento >= :fechaDesde)

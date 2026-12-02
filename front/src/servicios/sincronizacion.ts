@@ -5,6 +5,7 @@ import { cargarProveedoresDesdeApi } from '../modulos/proveedores/servicios/sinc
 import { cargarCotizacionesDesdeApi } from '../modulos/requisiciones/servicios/sincronizacionCotizaciones';
 import { cargarOrdenesDesdeApi } from '../modulos/ordenesCompra/servicios/sincronizacionOrdenes';
 import { cargarRecepcionesDesdeApi } from '../modulos/recepcion/servicios/sincronizacionRecepcion';
+import { cargarFacturasDesdeApi } from '../modulos/facturacion/servicios/facturasApi';
 import { notificarMensaje } from '../estado/almacenCompras';
 import type { IdServidor } from './api/monitorConexion';
 
@@ -13,6 +14,7 @@ export const cargadores: Record<IdServidor, () => Promise<void>> = {
   cotizaciones: cargarCotizacionesDesdeApi,
   ordenes: cargarOrdenesDesdeApi,
   recepcion: cargarRecepcionesDesdeApi,
+  facturacion: cargarFacturasDesdeApi,
 };
 
 /** Carga un servicio sin romper la aplicación si falla (el monitor ya avisa). */
@@ -31,7 +33,8 @@ export async function cargarTodo(): Promise<void> {
   // Recepción relaciona sus productos con las líneas de cada orden, por eso va después de órdenes.
   await Promise.all([
     cargarServicio('cotizaciones'),
-    cargarServicio('ordenes').then(() => cargarServicio('recepcion')),
+    // Facturación usa las líneas de las órdenes para nombrar los productos.
+    cargarServicio('ordenes').then(() => Promise.all([cargarServicio('recepcion'), cargarServicio('facturacion')])),
   ]);
 }
 

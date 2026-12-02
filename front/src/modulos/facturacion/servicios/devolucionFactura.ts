@@ -5,7 +5,8 @@
  * registra el motivo de devolución: se conserva la observación, la factura queda
  * disponible para corrección y esa versión ya no puede aprobarse.
  */
-import { actualizarCompras } from '../../../estado/almacenCompras';
+import { actualizarCompras, obtenerCompras } from '../../../estado/almacenCompras';
+import { devolverFacturaApi } from './facturasApi';
 import type { DevolucionFactura, Factura } from '../tipos';
 import { historialDe } from './historialMatching';
 
@@ -48,10 +49,10 @@ export function diferenciasObservadas(factura: Factura): string[] {
   return lineas.length > 0 ? lineas : resultado.observaciones;
 }
 
-export function devolverFactura(
+export async function devolverFactura(
   idFactura: number,
   datos: { motivo: string; diferencias: string[]; usuario: string; rol: string },
-): void {
+): Promise<void> {
   if (!puedeDevolver(datos.rol)) throw new Error('Solo el jefe de compras puede devolver facturas.');
 
   const motivo = datos.motivo.trim();
@@ -60,6 +61,15 @@ export function devolverFactura(
   }
   if (motivo.length > MOTIVO_MAXIMO) throw new Error(`El motivo no puede superar ${MOTIVO_MAXIMO} caracteres.`);
   if (datos.diferencias.length === 0) throw new Error('Marca al menos una diferencia que requiera atención.');
+
+  const vigente = obtenerCompras().facturas.find((item) => item.idFactura === idFactura);
+  if (!vigente || !esDevolvible(vigente)) throw new Error('Solo se devuelven facturas con un resultado observado.');
+  // El servidor deja la factura editable; si falla, no se registra la devolución.
+  await devolverFacturaApi(idFactura, {
+    versionEsperada: vigente.version ?? 1,
+    motivo,
+    responsable: `${datos.usuario} (${datos.rol})`,
+  });
 
   actualizarCompras((actual) => {
     const factura = actual.facturas.find((item) => item.idFactura === idFactura);

@@ -30,20 +30,26 @@ export function FormularioDevolucion({ factura, usuario, rol, onCerrar }: Formul
       actuales.includes(diferencia) ? actuales.filter((item) => item !== diferencia) : [...actuales, diferencia],
     );
 
-  const enviar = (evento: FormEvent) => {
+  const [enviando, setEnviando] = useState(false);
+
+  const enviar = async (evento: FormEvent) => {
     evento.preventDefault();
+    if (enviando) return;
+    setEnviando(true);
     try {
-      devolverFactura(factura.idFactura, { motivo, diferencias: seleccionadas, usuario, rol });
+      await devolverFactura(factura.idFactura, { motivo, diferencias: seleccionadas, usuario, rol });
       onCerrar();
     } catch (fallo) {
       const mensaje = fallo instanceof Error ? fallo.message : 'No se pudo devolver la factura.';
       setError(mensaje);
       notificarMensaje(mensaje, 'error');
+    } finally {
+      setEnviando(false);
     }
   };
 
   return (
-    <form className="devolucion-factura" onSubmit={enviar} aria-labelledby={`${id}-titulo`}>
+    <form className="devolucion-factura" onSubmit={(evento) => void enviar(evento)} aria-labelledby={`${id}-titulo`}>
       <h3 id={`${id}-titulo`}>Devolver factura {factura.numeroFactura} para corrección</h3>
       <p className="texto-secundario">
         Versión {factura.version ?? 1}. Al devolverla, esta versión queda observada y no podrá aprobarse; el
@@ -94,8 +100,8 @@ export function FormularioDevolucion({ factura, usuario, rol, onCerrar }: Formul
       )}
 
       <div className="acciones">
-        <button type="submit" disabled={motivo.trim().length < MOTIVO_MINIMO || seleccionadas.length === 0}>
-          Confirmar devolución
+        <button type="submit" disabled={enviando || motivo.trim().length < MOTIVO_MINIMO || seleccionadas.length === 0}>
+          {enviando ? 'Devolviendo…' : 'Confirmar devolución'}
         </button>
         <button type="button" className="btn-secundario" onClick={onCerrar}>
           Cancelar

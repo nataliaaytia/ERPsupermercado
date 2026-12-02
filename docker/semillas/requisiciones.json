@@ -214,5 +214,145 @@
         "observacion": ""
       }
     ]
+  },
+  {
+    "idRequisicion": 10,
+    "fecha": "2026-11-08",
+    "solicitante": "Jefe de Abarrotes",
+    "prioridad": "Media",
+    "estado": "Aprobada",
+    "observacion": "Atún y aceite para la promoción de diciembre.",
+    "detalles": [
+      {
+        "idDetalle": 1,
+        "producto": {
+          "idProducto": 10,
+          "descripcion": "Atún en lata 170 g"
+        },
+        "cantidad": 200,
+        "observacion": ""
+      },
+      {
+        "idDetalle": 2,
+        "producto": {
+          "idProducto": 2,
+          "descripcion": "Aceite vegetal 900 ml"
+        },
+        "cantidad": 150,
+        "observacion": ""
+      }
+    ]
+  },
+  {
+    "idRequisicion": 11,
+    "fecha": "2026-11-09",
+    "solicitante": "Jefe de Abarrotes",
+    "prioridad": "Media",
+    "estado": "Aprobada",
+    "observacion": "Arroz y fideo para reposición mensual.",
+    "detalles": [
+      {
+        "idDetalle": 1,
+        "producto": {
+          "idProducto": 1,
+          "descripcion": "Arroz grano largo 1 kg"
+        },
+        "cantidad": 300,
+        "observacion": ""
+      },
+      {
+        "idDetalle": 2,
+        "producto": {
+          "idProducto": 8,
+          "descripcion": "Fideo spaghetti 400 g"
+        },
+        "cantidad": 400,
+        "observacion": ""
+      }
+    ]
+  },
+  {
+    "idRequisicion": 12,
+    "fecha": "2026-11-10",
+    "solicitante": "Jefe de Lácteos",
+    "prioridad": "Media",
+    "estado": "Aprobada",
+    "observacion": "Lácteos para la segunda quincena.",
+    "detalles": [
+      {
+        "idDetalle": 1,
+        "producto": {
+          "idProducto": 4,
+          "descripcion": "Leche entera UHT 1 L"
+        },
+        "cantidad": 200,
+        "observacion": ""
+      },
+      {
+        "idDetalle": 2,
+        "producto": {
+          "idProducto": 5,
+          "descripcion": "Yogurt bebible frutilla 1 L"
+        },
+        "cantidad": 100,
+        "observacion": ""
+      }
+    ]
+  },
+  {
+    "idRequisicion": 13,
+    "fecha": "2026-11-10",
+    "solicitante": "Jefe de Limpieza",
+    "prioridad": "Media",
+    "estado": "Aprobada",
+    "observacion": "Artículos de limpieza para sucursales.",
+    "detalles": [
+      {
+        "idDetalle": 1,
+        "producto": {
+          "idProducto": 6,
+          "descripcion": "Detergente en polvo 1 kg"
+        },
+        "cantidad": 80,
+        "observacion": ""
+      },
+      {
+        "idDetalle": 2,
+        "producto": {
+          "idProducto": 7,
+          "descripcion": "Papel higiénico pack x4"
+        },
+        "cantidad": 120,
+        "observacion": ""
+      }
+    ]
+  },
+  {
+    "idRequisicion": 14,
+    "fecha": "2026-11-12",
+    "solicitante": "Jefe de Panadería",
+    "prioridad": "Media",
+    "estado": "Aprobada",
+    "observacion": "Azúcar y harina para panadería.",
+    "detalles": [
+      {
+        "idDetalle": 1,
+        "producto": {
+          "idProducto": 3,
+          "descripcion": "Azúcar blanca 1 kg"
+        },
+        "cantidad": 150,
+        "observacion": ""
+      },
+      {
+        "idDetalle": 2,
+        "producto": {
+          "idProducto": 9,
+          "descripcion": "Harina de trigo 1 kg"
+        },
+        "cantidad": 150,
+        "observacion": ""
+      }
+    ]
   }
 ]

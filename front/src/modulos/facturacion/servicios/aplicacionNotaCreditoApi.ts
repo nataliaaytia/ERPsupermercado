@@ -6,6 +6,7 @@ import type {
   NotaAjusteObligacionApi,
   SolicitudAplicacionNotaCredito,
 } from '../tipos';
+import { rolParaFacturacion } from './rolesFacturacion';
 
 function registro(valor: unknown): valor is Record<string, unknown> {
   return typeof valor === 'object' && valor !== null && !Array.isArray(valor);
@@ -110,7 +111,7 @@ function verificarImportesMovimiento(
     ) > 1e-8
   ) {
     throw new Error(
-      'El backend devolvió un movimiento con importes o saldo resultante inválidos.',
+      'Facturación devolvió un movimiento con importes o saldo resultante inválidos.',
     );
   }
 }
@@ -120,7 +121,7 @@ export function validarHistorialAjustes(
   idFacturaEsperado: number,
 ): HistorialAjustesObligacionApi {
   if (!esHistorialAjustes(entrada)) {
-    throw new Error('El backend devolvió un historial de ajustes inválido.');
+    throw new Error('Facturación devolvió un historial de ajustes inválido.');
   }
   if (
     !Number.isSafeInteger(entrada.idFactura) ||
@@ -214,7 +215,7 @@ function validarRespuestaAplicacion(
   idNotaEsperado: number,
 ): AplicacionNotaCreditoApi {
   if (!esMovimiento(entrada)) {
-    throw new Error('El backend devolvió una confirmación de aplicación inválida.');
+    throw new Error('Facturación devolvió una confirmación de aplicación inválida.');
   }
   if (
     !Number.isSafeInteger(entrada.idMovimiento) ||
@@ -228,7 +229,7 @@ function validarRespuestaAplicacion(
     !entrada.mensaje.trim()
   ) {
     throw new Error(
-      'La confirmación del backend no corresponde a la nota y obligación solicitadas.',
+      'La confirmación recibida no corresponde a la nota seleccionada.',
     );
   }
   validarFecha(entrada.fechaAplicacion, 'fecha de aplicación');
@@ -250,7 +251,7 @@ export async function consultarHistorialAjustesObligacion(
   }
   const respuesta = await http.get<unknown>(
     endpoints.facturacion.historialAjustesObligacion(idFactura),
-    { 'X-Rol-Usuario': rolUsuario.trim() },
+    { 'X-Rol-Usuario': rolParaFacturacion(rolUsuario) },
   );
   return validarHistorialAjustes(respuesta, idFactura);
 }
@@ -308,7 +309,7 @@ export function confirmarAplicacionEnHistorial(
     Math.abs(movimiento.saldoNuevo - aplicacion.saldoNuevo) > 1e-8
   ) {
     throw new Error(
-      'El backend confirmó la aplicación, pero el historial actualizado aún no confirma el movimiento y el saldo. Actualiza el historial antes de continuar.',
+      'La nota se aplicó, pero el historial todavía no muestra el movimiento y el saldo. Actualiza el historial antes de continuar.',
     );
   }
 }

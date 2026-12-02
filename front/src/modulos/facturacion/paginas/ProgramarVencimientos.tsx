@@ -13,6 +13,8 @@ import type {
   TipoProgramacionVencimiento,
   VencimientoFacturaApi,
 } from '../tipos';
+import { useCompras } from '../../../estado/useCompras';
+import { limpiarMensaje, numeroOrden, textoCondicionPago, textoEstado } from '../servicios/textosFacturacion';
 import './ProgramarVencimientos.css';
 
 const CONDICION_PERSONALIZADA = {
@@ -97,6 +99,7 @@ function actualizarObligacion(
 }
 
 export default function ProgramarVencimientos() {
+  const compras = useCompras();
   const { usuario } = useSesion();
   const [revisionListado, setRevisionListado] = useState(0);
   const [listado, setListado] = useState<EstadoListado>({
@@ -342,11 +345,11 @@ export default function ProgramarVencimientos() {
       setTipoElegido(respuesta.tipoProgramacion);
       setFechaManual(respuesta.fechaVencimiento);
       setMotivo('');
-      setConfirmacion(respuesta.mensaje);
+      setConfirmacion(limpiarMensaje(respuesta.mensaje));
 
       if (discrepanciaRespuesta) {
         setAvisoActualizacion(
-          'El backend confirmó la programación, pero devolvió una condición, fecha o tipo distinto al solicitado. Se muestra el valor confirmado por el servidor.',
+          'El vencimiento se guardó con una condición, fecha o tipo distinto al solicitado. Se muestra el valor guardado.',
         );
       }
 
@@ -377,7 +380,7 @@ export default function ProgramarVencimientos() {
         });
       } catch (fallo) {
         setAvisoActualizacion(
-          `El backend confirmó la programación, pero no se pudo refrescar el listado o historial: ${errorDe(fallo)} El valor confirmado se conserva en pantalla; vuelve a actualizar para consultar el estado más reciente.`,
+          `El vencimiento se guardó, pero no se pudo actualizar el listado o el historial: ${errorDe(fallo)} Vuelve a actualizar para ver el estado más reciente.`,
         );
       }
 
@@ -409,7 +412,7 @@ export default function ProgramarVencimientos() {
 
       {cargandoListado && (
         <p className="texto-secundario" role="status">
-          Consultando obligaciones del backend…
+          Consultando obligaciones…
         </p>
       )}
 
@@ -453,18 +456,18 @@ export default function ProgramarVencimientos() {
                 <div>
                   <dt>Proveedor</dt>
                   <dd>
-                    {obligacion.razonSocialProveedor} · #{obligacion.idProveedor}
+                    {obligacion.razonSocialProveedor}
                   </dd>
                 </div>
                 <div>
                   <dt>Factura asociada</dt>
                   <dd>
-                    {obligacion.numeroFactura} · #{obligacion.idFactura}
+                    {obligacion.numeroFactura}
                   </dd>
                 </div>
                 <div>
                   <dt>Orden de compra</dt>
-                  <dd>#{obligacion.idOrden}</dd>
+                  <dd>{numeroOrden(compras, obligacion.idOrden)}</dd>
                 </div>
                 <div>
                   <dt>Fecha de emisión</dt>
@@ -520,7 +523,7 @@ export default function ProgramarVencimientos() {
                         !condicionActual &&
                         obligacion.condicionPago !== 'PERSONALIZADA' && (
                           <option value={obligacion.condicionPago}>
-                            {obligacion.condicionPago} (no reconocida)
+                            {textoCondicionPago(obligacion.condicionPago)} (no reconocida)
                           </option>
                         )}
                       {CONDICIONES_PAGO.map((item) => (
@@ -536,8 +539,8 @@ export default function ProgramarVencimientos() {
                     )}
                     {esPersonalizada && (
                       <small className="texto-secundario">
-                        El backend exige fecha manual autorizada y motivo para
-                        esta condición.
+                        Esta condición necesita una fecha manual autorizada y un
+                        motivo.
                       </small>
                     )}
                   </label>
@@ -602,7 +605,7 @@ export default function ProgramarVencimientos() {
                       placeholder={
                         motivoRequerido
                           ? 'Explica la autorización o reprogramación'
-                          : 'Se registrará el motivo automático del backend si se deja vacío'
+                          : 'Si lo dejas vacío, se registra un motivo automático'
                       }
                     />
                   </label>
@@ -616,7 +619,7 @@ export default function ProgramarVencimientos() {
                       : '—'}
                   </strong>
                   {' · '}
-                  Tipo: <strong>{modoProgramacion}</strong>
+                  Tipo: <strong>{textoEstado(modoProgramacion)}</strong>
                 </p>
 
                 {errorFormulario && (
@@ -693,7 +696,7 @@ export default function ProgramarVencimientos() {
                         {registrosHistorial.map((registro) => (
                           <tr key={registro.idHistorial}>
                             <td>{formatearFechaHora(registro.fechaCambio)}</td>
-                            <td>{registro.condicionPago}</td>
+                            <td>{textoCondicionPago(registro.condicionPago)}</td>
                             <td>
                               {formatearFecha(registro.fechaVencimiento)}
                             </td>
@@ -702,7 +705,7 @@ export default function ProgramarVencimientos() {
                                 ? 'Calculada'
                                 : 'Autorizada manualmente'}
                             </td>
-                            <td>{registro.motivo || '—'}</td>
+                            <td>{registro.motivo ? limpiarMensaje(registro.motivo) : '—'}</td>
                             <td>{registro.usuarioResponsable}</td>
                           </tr>
                         ))}

@@ -7,7 +7,8 @@
  * lectura para Facturación.
  */
 import type { EstadoCompartido } from '../../../estado/almacenCompras';
-import { actualizarCompras } from '../../../estado/almacenCompras';
+import { actualizarCompras, obtenerCompras } from '../../../estado/almacenCompras';
+import { aprobarFacturaApi } from './facturasApi';
 import type { AprobacionFactura, Factura } from '../tipos';
 import { versionDevuelta } from './devolucionFactura';
 import { estadoReevaluacion, historialDe } from './historialMatching';
@@ -57,15 +58,26 @@ export function estadoAprobacion(compras: EstadoCompartido, factura: Factura): E
   return { aprobable: true, motivo: null };
 }
 
-export function aprobarFactura(
+export async function aprobarFactura(
   idFactura: number,
   datos: { comentario?: string; usuario: string; rol: string },
-): AprobacionFactura {
+): Promise<AprobacionFactura> {
   if (!puedeAprobar(datos.rol)) throw new Error('No tienes permiso para aprobar facturas.');
   const comentario = datos.comentario?.trim() || undefined;
   if (comentario && comentario.length > COMENTARIO_MAXIMO) {
     throw new Error(`El comentario no puede superar ${COMENTARIO_MAXIMO} caracteres.`);
   }
+
+  const vigente = obtenerCompras().facturas.find((item) => item.idFactura === idFactura);
+  if (!vigente) throw new Error('La factura ya no existe.');
+  const previo = estadoAprobacion(obtenerCompras(), vigente);
+  if (!previo.aprobable) throw new Error(previo.motivo ?? 'No se puede aprobar esta factura.');
+  // El servidor registra la aprobación (la exige el envío a Facturación).
+  await aprobarFacturaApi(idFactura, {
+    versionEsperada: vigente.version ?? 1,
+    motivo: comentario,
+    responsable: `${datos.usuario} (${datos.rol})`,
+  });
 
   let registrada: AprobacionFactura | undefined;
 

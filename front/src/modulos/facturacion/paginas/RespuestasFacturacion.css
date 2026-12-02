@@ -74,3 +74,30 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.respuestas-facturacion__simulador h3 {
+  margin-top: 0;
+}
+
+.respuestas-facturacion__simulacion {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0.9rem 0;
+  border-top: 1px solid var(--border-color);
+}
+
+.respuestas-facturacion__simulacion p {
+  margin: 0;
+}
+
+.respuestas-facturacion__simulacion label {
+  display: grid;
+  gap: 0.3rem;
+  max-width: 32rem;
+}
+
+.respuestas-facturacion__acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}

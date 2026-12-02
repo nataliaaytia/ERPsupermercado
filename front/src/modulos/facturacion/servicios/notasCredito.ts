@@ -90,7 +90,7 @@ function validarFechaEmision(fecha: string): void {
   }
 }
 
-function crearNotaCredito(
+export function crearNotaCredito(
   compras: EstadoCompartido,
   datos: DatosRegistroNotaCredito,
 ): NotaCredito {

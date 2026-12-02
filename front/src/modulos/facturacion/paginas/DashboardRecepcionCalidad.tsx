@@ -12,6 +12,7 @@ import {
   type Semaforo,
   type TipoNoConformidad,
 } from '../servicios/indicadoresRecepcionCalidad';
+import { Aparecer, BarraAnimada, DonaAnimada, NumeroAnimado } from '../componentes/animaciones';
 import './DashboardRecepcionCalidad.css';
 
 /** Roles con permiso de almacén para consultar este dashboard. */
@@ -187,42 +188,40 @@ export default function DashboardRecepcionCalidad() {
       {datos && datos.lineas.length > 0 && (
         <>
           <div className="dashboard-recepcion__kpis" aria-label="Indicadores de recepción y calidad">
-            {tarjetas.map((kpi) => {
+            {tarjetas.map((kpi, indice) => {
               const Icono = kpi.icono;
               return (
-                <article key={kpi.codigo} className={`tarjeta dashboard-recepcion__kpi dashboard-recepcion__kpi--${kpi.semaforo}`}>
+                <Aparecer key={kpi.codigo} orden={indice}>
+                <article className={`tarjeta animacion-elevar dashboard-recepcion__kpi dashboard-recepcion__kpi--${kpi.semaforo}`}>
                   <header>
-                    <span className="texto-secundario">{kpi.codigo}</span>
+                    <span />
                     <Icono size={26} aria-hidden="true" className="dashboard-recepcion__icono" />
                   </header>
                   <h3>{kpi.titulo}</h3>
-                  <p className="dashboard-recepcion__valor">{mostrar(kpi.valor)}</p>
+                  <p className="dashboard-recepcion__valor">
+                    {kpi.valor === null ? '—' : <NumeroAnimado valor={kpi.valor} porcentaje />}
+                  </p>
                   <p className="dashboard-recepcion__meta">
-                    <span className="dashboard-recepcion__punto" aria-hidden="true" />
+                    <span className="dashboard-recepcion__punto animacion-latido" aria-hidden="true" />
                     Meta: ≥ {kpi.meta}% · {TEXTO_SEMAFORO[kpi.semaforo]}
                   </p>
                   <progress max={100} value={kpi.valor ?? 0} aria-label={kpi.titulo} />
                   <p className="texto-secundario">{kpi.nota}</p>
                 </article>
+                </Aparecer>
               );
             })}
           </div>
 
           <div className="dashboard-recepcion__graficos">
-            <section className="tarjeta dashboard-recepcion__panel">
+            <Aparecer orden={2} className="tarjeta animacion-elevar dashboard-recepcion__panel">
               <h3>Estado de recepciones</h3>
               <div className="dashboard-recepcion__dona-contenedor">
-                <div
-                  className="dashboard-recepcion__dona"
-                  style={{ background: `conic-gradient(var(--accent) 0 ${conformidad}%, var(--border-color) ${conformidad}% 100%)` }}
-                  role="img"
-                  aria-label={`${mostrar(datos.kpi04.valor)} de líneas conformes`}
-                >
-                  <span>
-                    <strong>{mostrar(datos.kpi04.valor)}</strong>
-                    <small>Conformes</small>
-                  </span>
-                </div>
+                <DonaAnimada
+                  valor={conformidad}
+                  etiqueta="Conformes"
+                  descripcion={`${mostrar(datos.kpi04.valor)} de líneas conformes`}
+                />
                 <ul className="dashboard-recepcion__leyenda">
                   <li>
                     <span className="dashboard-recepcion__muestra dashboard-recepcion__muestra--conforme" />
@@ -234,31 +233,31 @@ export default function DashboardRecepcionCalidad() {
                   </li>
                 </ul>
               </div>
-            </section>
+            </Aparecer>
 
-            <section className="tarjeta dashboard-recepcion__panel">
+            <Aparecer orden={3} className="tarjeta animacion-elevar dashboard-recepcion__panel">
               <h3>Discrepancias por tipo</h3>
               <ul className="dashboard-recepcion__barras">
-                {datos.porTipo.map((item) => (
+                {datos.porTipo.map((item, indice) => (
                   <li key={item.tipo}>
                     <span>{item.tipo}</span>
-                    <span className="dashboard-recepcion__barra" aria-hidden="true">
-                      <span style={{ width: `${(item.lineas / maximoTipo) * 100}%` }} />
-                    </span>
-                    <strong>{item.lineas}</strong>
+                    <BarraAnimada porcentaje={(item.lineas / maximoTipo) * 100} retraso={300 + indice * 120} />
+                    <strong>
+                      <NumeroAnimado valor={item.lineas} />
+                    </strong>
                   </li>
                 ))}
               </ul>
               <p className="texto-secundario">Líneas afectadas. Una línea puede tener más de un tipo.</p>
-            </section>
+            </Aparecer>
           </div>
 
-          <div className="dashboard-recepcion__tablas">
+          <div className="dashboard-recepcion__tablas animacion-aparecer" style={{ animationDelay: '360ms' }}>
             <TablaAgrupada titulo="Resultados por unidad de medida" columna="Unidad" filas={datos.porUnidad} />
             <TablaAgrupada titulo="Productos aceptados por proveedor" columna="Proveedor" filas={datos.porProveedor} />
           </div>
 
-          <section className="tarjeta dashboard-recepcion__panel">
+          <section className="tarjeta dashboard-recepcion__panel animacion-aparecer" style={{ animationDelay: '450ms' }}>
             <h3>Detalle de inspecciones</h3>
             <p className="texto-secundario">
               {datos.recepcionesValidadas === 1 ? '1 recepción validada' : `${datos.recepcionesValidadas} recepciones validadas`}{' '}

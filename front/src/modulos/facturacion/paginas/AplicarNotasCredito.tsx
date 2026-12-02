@@ -14,6 +14,7 @@ import type {
   HistorialAjustesObligacionApi,
   NotaAjusteObligacionApi,
 } from '../tipos';
+import { numeroOrden, textoEstado } from '../servicios/textosFacturacion';
 import './AplicarNotasCredito.css';
 
 interface ResultadoConsultas {
@@ -62,7 +63,7 @@ function evaluarAplicacion(
       aplicable: false,
       estado: 'Aplicada',
       razon:
-        'El backend indica que la nota fue aplicada, pero el historial no incluye su movimiento. No se repetirá la aplicación.',
+        'La nota figura como aplicada, pero falta su movimiento en el historial. No se repetirá la aplicación.',
       importeDisponible: 0,
       saldoPrevisto: null,
     };
@@ -80,7 +81,7 @@ function evaluarAplicacion(
     return {
       aplicable: false,
       estado: 'Pendiente de validación',
-      razon: 'La nota debe ser validada por el backend antes de aplicarse.',
+      razon: 'La nota debe validarse antes de aplicarse.',
       importeDisponible: 0,
       saldoPrevisto: null,
     };
@@ -90,7 +91,7 @@ function evaluarAplicacion(
       aplicable: false,
       estado: 'No aplicable',
       razon:
-        'El backend marca la nota como aplicada, pero no existe su movimiento. Actualiza el historial antes de continuar.',
+        'La nota figura como aplicada, pero no tiene movimiento. Actualiza el historial antes de continuar.',
       importeDisponible: 0,
       saldoPrevisto: null,
     };
@@ -100,7 +101,7 @@ function evaluarAplicacion(
       aplicable: false,
       estado: 'No aplicable',
       razon:
-        'El proveedor de la factura local no coincide con el proveedor de la obligación en backend.',
+        'El proveedor de la factura no coincide con el de la obligación.',
       importeDisponible: 0,
       saldoPrevisto: null,
     };
@@ -109,7 +110,7 @@ function evaluarAplicacion(
     return {
       aplicable: false,
       estado: 'No aplicable',
-      razon: 'El backend no autorizó la consulta del saldo de esta obligación.',
+      razon: 'Tu usuario no tiene permiso para ver el saldo de esta obligación.',
       importeDisponible: 0,
       saldoPrevisto: null,
     };
@@ -132,7 +133,7 @@ function evaluarAplicacion(
       aplicable: false,
       estado: 'No aplicable',
       razon:
-        'El importe de la nota supera el saldo. El backend aplica la nota completa; no se permite una aplicación parcial.',
+        'El importe de la nota supera el saldo. La nota se aplica completa; no se permite una aplicación parcial.',
       importeDisponible: 0,
       saldoPrevisto: null,
     };
@@ -301,7 +302,7 @@ export default function AplicarNotasCredito() {
           'exito',
         );
       } catch (fallo) {
-        const mensaje = `El backend confirmó el movimiento #${aplicacion.idMovimiento}, pero no se pudo confirmar el saldo actualizado: ${errorDe(fallo)} Actualiza el historial; reintentar la misma nota es idempotente.`;
+        const mensaje = `La nota se aplicó (movimiento N.º ${aplicacion.idMovimiento}), pero no se pudo actualizar el saldo en pantalla: ${errorDe(fallo)} Actualiza el historial; volver a aplicar la misma nota no la duplica.`;
         setErroresAplicacion((actuales) =>
           new Map(actuales).set(nota.idNota, mensaje),
         );
@@ -328,14 +329,12 @@ export default function AplicarNotasCredito() {
       <section className="tarjeta">
         <h2>Aplicar notas de crédito validadas</h2>
         <p>
-          La lista y el saldo provienen del historial del backend. Solo se
-          habilita la aplicación completa de una nota validada cuando el
-          proveedor coincide y el saldo cubre su importe.
+          Solo se puede aplicar una nota validada cuando el proveedor coincide y
+          el saldo cubre su importe completo.
         </p>
         <p className="aplicar-notas-credito__aviso">
-          La confirmación no descuenta el saldo localmente. El saldo y el
-          movimiento se muestran como definitivos únicamente después de que el
-          backend confirme la aplicación y el historial actualizado.
+          El saldo y el movimiento se muestran como definitivos cuando Facturación
+          confirma la aplicación.
         </p>
         <button
           type="button"
@@ -349,7 +348,7 @@ export default function AplicarNotasCredito() {
 
       {cargando && (
         <p className="texto-secundario" role="status">
-          Consultando saldos, notas y movimientos del backend…
+          Consultando saldos, notas y movimientos…
         </p>
       )}
 
@@ -359,7 +358,7 @@ export default function AplicarNotasCredito() {
           <ul>
             {Array.from(consultas.errores, ([idFactura, mensaje]) => (
               <li key={idFactura}>
-                Factura #{idFactura}: {mensaje}
+                Factura N.º {idFactura}: {mensaje}
               </li>
             ))}
           </ul>
@@ -372,7 +371,7 @@ export default function AplicarNotasCredito() {
           <ul>
             {Array.from(erroresAplicacion, ([idNota, mensaje]) => (
               <li key={idNota}>
-                Nota #{idNota}: {mensaje}
+                Nota N.º {idNota}: {mensaje}
               </li>
             ))}
           </ul>
@@ -395,13 +394,11 @@ export default function AplicarNotasCredito() {
                   {historial.razonSocialProveedor}
                 </h3>
                 <p className="texto-secundario">
-                  Proveedor #{historial.idProveedor} · Orden #{historial.idOrden}
-                  {facturaLocal &&
-                    ` · Factura local ${facturaLocal.numeroFactura}`}
+                  {numeroOrden(compras, historial.idOrden)}
                 </p>
               </div>
               <span className="etiqueta etiqueta--info">
-                {historial.estadoFactura}
+                {textoEstado(historial.estadoFactura)}
               </span>
             </header>
 
@@ -463,9 +460,9 @@ export default function AplicarNotasCredito() {
                         <td>
                           <strong>{nota.numeroNota}</strong>
                           <div className="texto-secundario">
-                            Nota #{nota.idNota}
+                            Nota N.º {nota.idNota}
                             {nota.idDevolucion !== null &&
-                              ` · Devolución #${nota.idDevolucion}`}
+                              ` · Devolución N.º ${nota.idDevolucion}`}
                           </div>
                           {nota.motivo && (
                             <div className="texto-secundario">{nota.motivo}</div>
@@ -508,7 +505,7 @@ export default function AplicarNotasCredito() {
                             <dl className="aplicar-notas-credito__movimiento">
                               <div>
                                 <dt>Movimiento</dt>
-                                <dd>#{elegibilidad.movimiento.idMovimiento}</dd>
+                                <dd>N.º {elegibilidad.movimiento.idMovimiento}</dd>
                               </div>
                               <div>
                                 <dt>Fecha</dt>
@@ -622,8 +619,7 @@ export default function AplicarNotasCredito() {
           </p>
         ) : (
           <p className="estado-vacio">
-            No hay notas de crédito registradas en backend para las facturas
-            consultadas.
+            No hay notas de crédito registradas para las facturas consultadas.
           </p>
         ))}
     </div>

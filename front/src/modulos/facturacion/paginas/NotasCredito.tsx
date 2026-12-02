@@ -6,9 +6,9 @@ import { moneda } from '../../../utilidades/formato';
 import {
   devolucionesDeFactura,
   facturasAjustables,
-  registrarNotaCredito,
 } from '../servicios/notasCredito';
 import type { DatosRegistroNotaCredito } from '../tipos';
+import { registrarNotaCreditoApi } from '../servicios/notasCreditoApi';
 import './NotasCredito.css';
 
 export default function NotasCredito() {
@@ -28,9 +28,13 @@ export default function NotasCredito() {
   const factura = facturas.find((item) => String(item.idFactura) === idFactura);
   const devoluciones = factura ? devolucionesDeFactura(compras, factura) : [];
 
-  function guardar(evento: FormEvent<HTMLFormElement>) {
+  const [guardando, setGuardando] = useState(false);
+
+  async function guardar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
+    if (guardando) return;
     setError('');
+    setGuardando(true);
 
     const datos: DatosRegistroNotaCredito = {
       numeroNota,
@@ -43,7 +47,7 @@ export default function NotasCredito() {
     };
 
     try {
-      registrarNotaCredito(datos);
+      await registrarNotaCreditoApi(datos);
       setNumeroNota('');
       setFechaEmision(fechaHoy());
       setImporte('');
@@ -56,6 +60,8 @@ export default function NotasCredito() {
           : 'No se pudo registrar la nota de crédito.';
       setError(mensaje);
       notificarMensaje(mensaje, 'error');
+    } finally {
+      setGuardando(false);
     }
   }
 
@@ -84,7 +90,7 @@ export default function NotasCredito() {
           </p>
         )}
 
-        <form className="notas-credito__formulario" onSubmit={guardar}>
+        <form className="notas-credito__formulario" onSubmit={(evento) => void guardar(evento)}>
           <div className="notas-credito__campos">
             <label className="campo">
               Proveedor <span aria-hidden="true">*</span>
@@ -201,7 +207,7 @@ export default function NotasCredito() {
             </p>
           )}
           <div className="acciones">
-            <button type="submit">Registrar nota de crédito</button>
+            <button type="submit" disabled={guardando}>{guardando ? 'Registrando…' : 'Registrar nota de crédito'}</button>
           </div>
         </form>
       </section>

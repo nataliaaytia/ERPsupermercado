@@ -51,14 +51,14 @@ function ResumenSolicitud({
     <dl className="envio-facturacion__solicitud">
       <div>
         <dt>Solicitud</dt>
-        <dd>#{envio.idSolicitud}</dd>
+        <dd>N.º {envio.idSolicitud}</dd>
       </div>
       <div>
-        <dt>Event ID</dt>
+        <dt>Código del mensaje</dt>
         <dd>{envio.eventId}</dd>
       </div>
       <div>
-        <dt>Correlation ID</dt>
+        <dt>Código de seguimiento</dt>
         <dd>{envio.correlationId}</dd>
       </div>
       <div>
@@ -79,7 +79,7 @@ function ResumenSolicitud({
       )}
       {envio.estadoPublicacion === 'Error de publicación' && (
         <div className="envio-facturacion__detalle-error">
-          <dt>Detalle del backend</dt>
+          <dt>Detalle del error</dt>
           <dd>{envio.mensaje}</dd>
         </div>
       )}
@@ -187,13 +187,13 @@ export default function EnvioFacturacion() {
       );
       if (envio.estadoPublicacion === 'Error de publicación') {
         const mensaje =
-          envio.mensaje || 'El backend informó un error de publicación.';
+          envio.mensaje || 'No se pudo publicar la factura.';
         setError(mensaje);
         notificarMensaje(mensaje, 'error');
       } else if (envio.versionFactura !== fila.version) {
         const mensaje =
-          `El backend respondió para la versión ${envio.versionFactura}, no para la versión ${fila.version} mostrada. ` +
-          'Verifica la factura en el servidor.';
+          `Facturación registró la versión ${envio.versionFactura}, no la versión ${fila.version} mostrada. ` +
+          'Actualiza la pantalla y revisa la factura.';
         setError(mensaje);
         notificarMensaje(mensaje, 'error');
       } else {
@@ -227,9 +227,9 @@ export default function EnvioFacturacion() {
       <section className="tarjeta">
         <h2>Envío de facturas aprobadas a Facturación</h2>
         <p>
-          Consulta las versiones aprobadas vigentes. Al confirmar, el frontend
-          solicita al backend el registro y la publicación; el estado mostrado
-          proviene de la respuesta del microservicio.
+          Consulta las versiones aprobadas vigentes. Al confirmar, la factura se
+          registra y se publica en Pub/Sub; el estado que ves es el que confirma
+          Facturación.
         </p>
         <p className="envio-facturacion__aviso">
           Una publicación confirmada no significa que el sistema externo haya
@@ -350,8 +350,7 @@ export default function EnvioFacturacion() {
                 )}
                 {puedeReintentar && (
                   <p className="texto-secundario">
-                    El backend debe reutilizar la solicitud y el eventId
-                    originales al reintentar.
+                    El reintento usa la misma solicitud, así no se duplica el envío.
                   </p>
                 )}
               </div>
@@ -370,7 +369,7 @@ export default function EnvioFacturacion() {
                     Se enviará la factura {factura.numeroFactura}, versión{' '}
                     {fila.version}, aprobación {fila.referenciaAprobacion}.
                     {puedeReintentar &&
-                      ' El backend debe conservar los identificadores de la solicitud existente.'}
+                      ' Se reutilizará la solicitud existente.'}
                   </p>
                   <div className="acciones">
                     <button

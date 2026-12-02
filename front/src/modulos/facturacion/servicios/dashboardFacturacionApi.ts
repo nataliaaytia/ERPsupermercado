@@ -5,6 +5,7 @@ import type {
   FacturaEvaluadaKpi06Api,
   SemaforoKpi06,
 } from '../tipos';
+import { rolParaFacturacion } from './rolesFacturacion';
 
 export interface FiltroKpi06 {
   fechaDesde: string;
@@ -135,14 +136,14 @@ function validarKpi06(
   rolUsuario: string,
 ): DashboardKpi06Api {
   if (!esKpi06(valor)) {
-    throw new Error('El backend devolvió un KPI-06 con formato inválido.');
+    throw new Error('Facturación devolvió un resultado incompleto. Intenta nuevamente.');
   }
 
   if (
     valor.fechaDesde !== filtro.fechaDesde ||
     valor.fechaHasta !== filtro.fechaHasta ||
     valor.fechaCorte !== filtro.fechaCorte ||
-    valor.rolConsultante !== rolUsuario.trim().toUpperCase() ||
+    valor.rolConsultante !== rolParaFacturacion(rolUsuario) ||
     !valor.nombreKpi.trim() ||
     !valor.interpretacion.trim() ||
     !Number.isSafeInteger(valor.totalFacturasEvaluadas) ||
@@ -165,7 +166,7 @@ function validarKpi06(
       (valor.semaforo === 'SIN_DATOS')
   ) {
     throw new Error(
-      'El KPI-06 no coincide con el período, el rol, el desglose o sus totales.',
+      'El resultado no coincide con el período consultado. Intenta nuevamente.',
     );
   }
 
@@ -179,7 +180,7 @@ function validarKpi06(
       idsEvaluaciones.has(factura.idValidacionVigente)
     ) {
       throw new Error(
-        'El detalle del KPI-06 contiene facturas o evaluaciones duplicadas.',
+        'El detalle contiene facturas repetidas. Intenta nuevamente.',
       );
     }
     idsFacturas.add(factura.idFactura);
@@ -189,7 +190,7 @@ function validarKpi06(
 
   if (conformesEnDetalle !== valor.facturasConciliadasCorrectamente) {
     throw new Error(
-      'El desglose del KPI-06 no coincide con el total de facturas conciliadas.',
+      'El detalle no coincide con el total de facturas conciliadas.',
     );
   }
 
@@ -212,7 +213,7 @@ export async function consultarKpi06(
   }
   if (!rolUsuario.trim()) {
     throw new Error(
-      'No se pudo determinar el rol de la sesión para consultar KPI-06.',
+      'No se pudo identificar tu usuario. Vuelve a iniciar sesión.',
     );
   }
 
@@ -223,7 +224,7 @@ export async function consultarKpi06(
   });
   const respuesta = await http.get<unknown>(
     `${endpoints.facturacion.dashboardKpi06}?${parametros.toString()}`,
-    { 'X-Rol-Usuario': rolUsuario.trim() },
+    { 'X-Rol-Usuario': rolParaFacturacion(rolUsuario) },
   );
   return validarKpi06(respuesta, filtro, rolUsuario);
 }
